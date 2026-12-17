@@ -99,5 +99,9 @@
 			"chats.post:holders"
 		],
 		"exports": "lib.mjs"
+	},
+	"repository": {
+		"type": "git",
+		"url": "https://github.com/praveenfff/ilai-lab-dist.git"
 	}
 }

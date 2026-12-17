@@ -1,0 +1,22 @@
+# Ilai autonomy: the reproduction runner (installed by the controller; not part of a suite).
+# static: testbeds without a portal tenant, and the first probe of any testbed (it finds out which it is).
+portal:
+  default_groups:
+  - ilai
+  scripts:
+  - ilai_repro_runner:ilai
+  testcases:
+    ilai_repro_runner:
+      phase:
+      - id: NA
+        platform: normal
+static:
+  default_groups:
+  - ilai
+  scripts:
+  - ilai_repro_runner:ilai
+  testcases:
+    ilai_repro_runner:
+      phase:
+      - id: NA
+        platform: normal
