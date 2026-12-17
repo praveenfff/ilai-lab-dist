@@ -1,0 +1,103 @@
+{
+	"name": "ilai-lab",
+	"version": "0.1.0",
+	"private": true,
+	"type": "module",
+	"description": "Ilai Lab: testbeds, builds and runs, for the chats and Autonomy",
+	"engines": {
+		"node": ">=22.19"
+	},
+	"ilai": {
+		"extension": 1,
+		"id": "lab",
+		"os": [
+			"linux"
+		],
+		"app": {
+			"title": "Lab",
+			"description": "Testbeds, builds and runs",
+			"icon": "flask-conical",
+			"home": "home",
+			"views": [
+				{
+					"id": "home",
+					"title": "Lab",
+					"placement": "sidebar"
+				}
+			]
+		},
+		"service": {
+			"entry": "main.mjs",
+			"mode": "unit",
+			"unit": "ilai-lab.service",
+			"setup": [
+				"lab",
+				"install"
+			],
+			"start": [
+				"lab",
+				"service",
+				"on"
+			],
+			"stop": [
+				"lab",
+				"service",
+				"off"
+			],
+			"present": "config.json",
+			"texts": {
+				"setup": "run `{cli} lab install` on it",
+				"down": "Start Lab with `{cli} lab service on`",
+				"elsewhere": "Lab's service runs on a Linux device (a systemd user service), not this one: add a Linux device (Settings › Add device) and install the Lab extension there"
+			},
+			"legacy": {
+				"wire": "nested",
+				"key": "lab.key"
+			}
+		},
+		"actions": {
+			"operatorOnly": [
+				"build-select",
+				"build-auto",
+				"build-check",
+				"build-start",
+				"build-create",
+				"build-delete",
+				"select-qe-container",
+				"start-qe-container",
+				"create-qe-container",
+				"delete-qe-container",
+				"link-qe-credentials",
+				"install-custom-qe-runner",
+				"keep-custom-qe-runner",
+				"dashboard-auth-mode",
+				"dashboard-auth-save",
+				"dashboard-auth-test",
+				"setup-qe-credentials"
+			]
+		},
+		"chat": {
+			"tools": "chat/tools.json",
+			"instructions": "chat/instructions.md",
+			"agents": "chat/agents.json",
+			"epochs": true,
+			"namespace": {
+				"name": "Lab",
+				"description": "Inspect testbeds and manage Lab builds, leases and jobs."
+			},
+			"legacy": {
+				"extension": "ilai.lab",
+				"section": "lab"
+			},
+			"texts": {
+				"unavailable": "lab-unavailable: Lab is not installed in Ilai.",
+				"ended": "lease-ended: This chat is archived or deleted.",
+				"unreadable": "lab-unavailable: Lab's answer to this call could not be read. No cause was recorded. The call may have succeeded: Lab acts before it answers.\nNext: lab_status()"
+			}
+		},
+		"capabilities": [
+			"chats.post:holders"
+		],
+		"exports": "lib.mjs"
+	}
+}

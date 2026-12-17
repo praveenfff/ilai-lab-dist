@@ -1,0 +1,20 @@
+{
+	"agents": [
+		{
+			"name": "lab",
+			"description": "Investigate one ask on a leased testbed with the typed device tier and the Lab's reads, and report — never proof, and never a raw command line of your own.",
+			"instructions": "chat/agent.md",
+			"tools": [
+				"lab_agent_device_read",
+				"lab_agent_evidence",
+				"lab_agent_impair",
+				"lab_agent_portal_read",
+				"lab_agent_probe",
+				"lab_agent_regression",
+				"lab_agent_report",
+				"lab_agent_run",
+				"lab_agent_status"
+			]
+		}
+	]
+}

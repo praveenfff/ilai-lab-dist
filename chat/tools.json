@@ -1,0 +1,1951 @@
+{
+	"preamble": "Lab's tools book, prove and undo; prefer them. For a leased testbed, lab_shell runs any line Lab knows the way in for, and puts the testbed back afterwards: prefer it to ssh, docker exec or QE tooling of your own, and use those only when the person asks, or on your own on a testbed leased to this chat. First say if Lab shows it leased to someone else. A hand change Lab did not make is one Lab neither sees nor undoes (a lease's release compares the testbed with its first snapshot and may quarantine it). To load a binary or DEB the person built themselves, use lab_import then lab_deploy (proof and undo).",
+	"tools": [
+		{
+			"name": "lab_hello",
+			"description": "What this Lab supports, in its own words: the protocol version, the features it has, its device tag, and the QE runner Ilai pins (its version and the capabilities it attests, each with what it means for a chat in one line). The pin is what Ilai ships, not what a testbed's QE tree holds: lab_status gives the runner a tree proved, and only a proved runner does anything. need asks for up to 32 feature names (e.g. run.v1) and is refused, in words, when this Lab lacks one. No lease needed, and it reads nothing but Lab's own answer.",
+			"params": {
+				"type": "object",
+				"properties": {
+					"need": {
+						"type": "array",
+						"items": {
+							"type": "string",
+							"minLength": 1,
+							"maxLength": 64,
+							"pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$"
+						},
+						"maxItems": 32,
+						"uniqueItems": true
+					}
+				},
+				"additionalProperties": false
+			},
+			"effect": "read",
+			"scope": "parent",
+			"whenEnded": "allow",
+			"chatEpoch": false
+		},
+		{
+			"name": "lab_changes",
+			"description": "Wait for what changed in Lab and read it: a lease, a job or a queue entry, oldest first, each with its seq, at, type, testbed and value. Give since, the seq of the last event you saw (0 to start), and waitMs to hold the call until something happens: 0 to 30000, and Lab itself holds a caller at most 25000 ms, so a longer wait is cut to that. One answer shows at most 100 events and 8000 characters; when it leaves some out it says which since to ask again with, so no event is lost. A secret-looking value and a path are masked. No lease needed.",
+			"params": {
+				"type": "object",
+				"required": ["since"],
+				"properties": {
+					"since": {
+						"type": "integer",
+						"minimum": 0,
+						"maximum": 9007199254740991
+					},
+					"waitMs": {
+						"type": "integer",
+						"minimum": 0,
+						"maximum": 30000
+					}
+				},
+				"additionalProperties": false
+			},
+			"effect": "read",
+			"scope": "parent",
+			"whenEnded": "allow",
+			"chatEpoch": false
+		},
+		{
+			"name": "lab_testbeds",
+			"description": "List the testbeds Lab knows and whether they are free, reserved, leased or quarantined. No lease needed.",
+			"params": {
+				"type": "object",
+				"properties": {
+					"pool": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 64,
+						"pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$"
+					},
+					"kind": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 64,
+						"pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$"
+					},
+					"free": {
+						"type": "boolean"
+					},
+					"match": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 64,
+						"pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$"
+					}
+				},
+				"additionalProperties": false
+			},
+			"effect": "read",
+			"scope": "parent",
+			"whenEnded": "allow",
+			"chatEpoch": false
+		},
+		{
+			"name": "lab_status",
+			"description": "Show this chat's leases, requests, builds and imports, or check a named testbed, lease or job. Give a build or import job id for progress, failure details and artifact paths with SHA-256. No lease needed.",
+			"params": {
+				"type": "object",
+				"properties": {
+					"testbed": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 128,
+						"pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$"
+					},
+					"lease": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 64,
+						"pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$"
+					},
+					"job": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 200,
+						"pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$"
+					}
+				},
+				"additionalProperties": false
+			},
+			"effect": "read",
+			"scope": "any",
+			"whenEnded": "allow",
+			"chatEpoch": false
+		},
+		{
+			"name": "lab_wait",
+			"description": "Park this reply until Lab jobs settle: name up to 8 jobs, a build's or a testbed job's, and Lab's own change feed wakes it — nothing is polled and no socket is held for it. timeoutMs is 1000 to 14400000 ms (default 600000, 10 minutes); the deadline only ends the wait, it cancels nothing, and the answer says which jobs settled and which still ran. A job Lab already settled, or never had, answers at once. A restart keeps the wait. No lease needed.",
+			"params": {
+				"type": "object",
+				"required": ["jobs"],
+				"properties": {
+					"jobs": {
+						"type": "array",
+						"items": {
+							"type": "string",
+							"minLength": 1,
+							"maxLength": 200,
+							"pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$"
+						},
+						"minItems": 1,
+						"maxItems": 8,
+						"uniqueItems": true
+					},
+					"timeoutMs": {
+						"type": "integer",
+						"minimum": 1000,
+						"maximum": 14400000
+					}
+				},
+				"additionalProperties": false
+			},
+			"effect": "read",
+			"scope": "parent",
+			"whenEnded": "allow",
+			"parks": true,
+			"parkMaxMs": 14400000,
+			"chatEpoch": false,
+			"timeoutMs": 135000
+		},
+		{
+			"name": "lab_build",
+			"description": "Queue an Infiot build from this chat's current checkout or a worktree of its repository. Components: click, cplanectrlr, cplanegolang, dcpltrkrs, dpbwtest, frr, gencfg, gogwutils, gw-dev-update-pkg, gwinst, ike, infdtls, infgwdiag, infhostd, infhostmon, infmacaddrtool, infovlproxy, infprobed, keepalived, linkmonitor, nsccigen, qatengine, runfrrcmdlist, urlfilter. Defaults to this chat's folder and HEAD; uncommitted changes build as they are. click runs every Click test (testie) before it packages the DEB: expect minutes on a warm tree, up to 4 h cold. gw-dev-update-pkg packages all 11 component DEBs and the auxiliary files in one 30-minute job, reusing only same-commit, source-matched, SHA-256-checked component builds; build the components first (lab_build components: [click, ike, gogwutils, frr, cplanectrlr, dcpltrkrs, gwinst, keepalived, dpbwtest, urlfilter, cplanegolang]), then gw-dev-update-pkg packages them. qatengine is not bundled: QAT is disabled since BWAN-11115; each gateway keeps what its release has. Missing or changed inputs are refused up front. Check lab_status with the job id. lab_build builds and proves what it built; run make or docker exec in the build container yourself when the person asks (Lab's receipts do not cover such a build). Builds never touch a testbed.",
+			"params": {
+				"type": "object",
+				"required": ["components"],
+				"properties": {
+					"components": {
+						"type": "array",
+						"items": {
+							"type": "string",
+							"minLength": 1,
+							"maxLength": 64,
+							"pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$"
+						},
+						"minItems": 1,
+						"maxItems": 24,
+						"uniqueItems": true
+					},
+					"worktree": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 600,
+						"pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$"
+					},
+					"commit": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 200,
+						"pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$"
+					},
+					"wait": {
+						"type": "boolean",
+						"description": "Answer when the job settles instead of at once: the same durable wait as lab_wait, within 4 h. A deadline cancels nothing."
+					}
+				},
+				"additionalProperties": false
+			},
+			"effect": "write",
+			"approval": "preview",
+			"previewMs": 45000,
+			"idempotent": true,
+			"scope": "parent",
+			"whenEnded": "refuse",
+			"parks": true,
+			"parkMaxMs": 14400000,
+			"stamp": {
+				"cwd": true
+			},
+			"chatEpoch": false
+		},
+		{
+			"name": "lab_import",
+			"description": "Copy a binary or DEB the person built themselves into this chat's Lab artifact store, then load the returned job with lab_deploy (proof and undo). path is an absolute readable regular file of at most 512 MiB (536870912 bytes); component is one of click, cplanectrlr, cplanegolang, dcpltrkrs, dpbwtest, frr, gencfg, gogwutils, gw-dev-update-pkg, gwinst, ike, infdtls, infhostd, infovlproxy, infprobed, keepalived, linkmonitor, urlfilter. A Go daemon or infhostd must be an ELF x86-64 executable. A DEB's Package must match its component and its contents must carry the files Lab proves. click loads as its DEB: run `make click-package-deb` and import dplane/dist/click_0.0.1_x86_64.deb. Other component DEBs (frr, keepalived, ike, urlfilter, gw-dev-update-pkg, …) need lab_deploy with persist: true, not a plain swap. The job's provenance keeps the resolved path and SHA-256; public records mask the path and say not built by Lab. An import never satisfies an uber build's reuse receipt. No lease is needed and no testbed is touched.",
+			"params": {
+				"type": "object",
+				"required": ["path", "component"],
+				"properties": {
+					"path": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 1000,
+						"pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$"
+					},
+					"component": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 64,
+						"pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$"
+					}
+				},
+				"additionalProperties": false
+			},
+			"effect": "write",
+			"approval": "preview",
+			"previewMs": 45000,
+			"idempotent": true,
+			"scope": "parent",
+			"whenEnded": "refuse",
+			"stamp": {
+				"cwd": true
+			},
+			"chatEpoch": false
+		},
+		{
+			"name": "lab_probe",
+			"description": "Queue read-only checks on one to eight gateways. Give the testbed and its lease and fence, or reserve:\"15m\" to take a 15-minute probe lease now: a probe that needs longer than 15 minutes is refused before anything is booked, and the refusal says the seconds it needs, so lease the testbed with lab_reserve and give its lease and fence instead. Choose up to 16 checks: routes, bgp, overlay-paths, flows, interfaces, links, nat, ipsec-sa, ha-state, policy, versions, programs, logs:<program>, or config:<section>. Flows needs a filter. For one gateway and one logs:<program> check, since (UTC, e.g. 2026-01-01T15:00:00Z), grep (literal text) or logLines (5 to 2000) also saves a private evidence file: lab_evidence lists it as program.log but does not page it, so its matched lines are read in the job's summary. Use lab_evidence with the job ID for up to 200 log lines of a check's output.",
+			"params": {
+				"type": "object",
+				"required": ["testbed", "devices", "checks"],
+				"properties": {
+					"testbed": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 128,
+						"pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$"
+					},
+					"devices": {
+						"type": "array",
+						"items": {
+							"type": "string",
+							"minLength": 1,
+							"maxLength": 64,
+							"pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$"
+						},
+						"minItems": 1,
+						"maxItems": 8,
+						"uniqueItems": true
+					},
+					"checks": {
+						"type": "array",
+						"items": {
+							"type": "string",
+							"minLength": 1,
+							"maxLength": 64,
+							"pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$"
+						},
+						"minItems": 1,
+						"maxItems": 16
+					},
+					"lines": {
+						"type": "integer",
+						"minimum": 5,
+						"maximum": 200
+					},
+					"since": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 20,
+						"pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$"
+					},
+					"grep": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 160,
+						"pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$"
+					},
+					"logLines": {
+						"type": "integer",
+						"minimum": 5,
+						"maximum": 2000
+					},
+					"filter": {
+						"type": "object",
+						"properties": {
+							"source": {
+								"type": "string",
+								"minLength": 1,
+								"maxLength": 45,
+								"pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$"
+							},
+							"destination": {
+								"type": "string",
+								"minLength": 1,
+								"maxLength": 45,
+								"pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$"
+							},
+							"sourcePort": {
+								"type": "integer",
+								"minimum": 1,
+								"maximum": 65535
+							},
+							"destinationPort": {
+								"type": "integer",
+								"minimum": 1,
+								"maximum": 65535
+							},
+							"protocol": {
+								"anyOf": [
+									{
+										"type": "string",
+										"const": "tcp"
+									},
+									{
+										"type": "string",
+										"const": "udp"
+									},
+									{
+										"type": "string",
+										"const": "icmp"
+									}
+								]
+							}
+						},
+						"additionalProperties": false
+					},
+					"lease": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 64,
+						"pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$"
+					},
+					"fence": {
+						"type": "integer",
+						"minimum": 1,
+						"maximum": 9007199254740991
+					},
+					"reserve": {
+						"type": "string",
+						"const": "15m"
+					},
+					"qe": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 200,
+						"pattern": "^[A-Za-z0-9][A-Za-z0-9._/+-]{0,199}$",
+						"description": "The QE branch to run QE's scripts from (as QE names it, or master), a full commit, or a release (R<major>.<minor>). Omit it: the QE branch of the build the testbed runs."
+					}
+				},
+				"additionalProperties": false
+			},
+			"effect": "write",
+			"approval": "preview",
+			"previewMs": 45000,
+			"idempotent": true,
+			"scope": "parent",
+			"whenEnded": "refuse"
+		},
+		{
+			"name": "lab_capture",
+			"description": "Queue bounded packet captures on a leased testbed. The current reviewed runner supports up to 12 captures and 1800 seconds in all, compound filters and private headers-only evidence; a runner before it takes six captures and 600 seconds. Runner 16 keeps text summaries only (up to three). Packet payload also needs the ID of an approved debug session.",
+			"params": {
+				"type": "object",
+				"required": ["testbed", "lease", "fence", "captures"],
+				"properties": {
+					"testbed": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 128,
+						"pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$"
+					},
+					"lease": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 64,
+						"pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$"
+					},
+					"fence": {
+						"type": "integer",
+						"minimum": 1,
+						"maximum": 9007199254740991
+					},
+					"captures": {
+						"type": "array",
+						"items": {
+							"type": "object",
+							"required": ["dev", "iface", "filter"],
+							"properties": {
+								"dev": {
+									"type": "string",
+									"minLength": 1,
+									"maxLength": 64,
+									"pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$"
+								},
+								"iface": {
+									"type": "string",
+									"minLength": 1,
+									"maxLength": 64,
+									"pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$"
+								},
+								"filter": {
+									"type": "string",
+									"minLength": 1,
+									"maxLength": 256,
+									"pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$"
+								},
+								"seconds": {
+									"type": "integer",
+									"minimum": 1,
+									"maximum": 300
+								},
+								"count": {
+									"type": "integer",
+									"minimum": 1,
+									"maximum": 2000
+								}
+							},
+							"additionalProperties": false
+						},
+						"minItems": 1,
+						"maxItems": 12
+					},
+					"pcap": {
+						"type": "boolean"
+					},
+					"payload": {
+						"type": "boolean"
+					},
+					"session": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 64,
+						"pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$"
+					}
+				},
+				"additionalProperties": false
+			},
+			"effect": "write",
+			"approval": "preview",
+			"previewMs": 45000,
+			"idempotent": true,
+			"scope": "parent",
+			"whenEnded": "refuse"
+		},
+		{
+			"name": "lab_collect",
+			"description": "Request core files for offline analysis on a leased gateway. Needs a reviewed runner with collection support and a person's approval for the lease, including in Auto. Diagnostic bundles are not available. No file contents enter this chat.",
+			"params": {
+				"type": "object",
+				"required": ["testbed", "device", "lease", "fence", "kind"],
+				"properties": {
+					"testbed": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 128,
+						"pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$"
+					},
+					"device": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 64,
+						"pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$"
+					},
+					"lease": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 64,
+						"pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$"
+					},
+					"fence": {
+						"type": "integer",
+						"minimum": 1,
+						"maximum": 9007199254740991
+					},
+					"kind": {
+						"type": "string",
+						"const": "cores"
+					}
+				},
+				"additionalProperties": false
+			},
+			"effect": "read",
+			"scope": "parent",
+			"whenEnded": "refuse",
+			"chatEpoch": false,
+			"asks": true
+		},
+		{
+			"name": "lab_run",
+			"description": "Queue a QE recipe as YAML on a testbed leased to this chat. Lab snapshots the gateways, runs the recipe, restores changes and checks that the testbed is back. A recipe may hold a typed device step instead of a raw command, when the reviewed runner ships that action (and then Lab refuses raw commands in the same recipe): a router_link sets one interface of a declared link down or up (state), or cycles it — cycles down-up pairs, each held down_s then up_s seconds, inside seconds — and puts the interface back as the step found it, which the runner's own read-back proves; a traffic step (iperf3, ping or curl) runs one measured flow between two devices, and the numbers it measured (throughput, loss, jitter, rtt, http_code) are what the recipe's observations and matchers read. Lab logs what undoes each step before it is sent and the runner's engine undoes it, so such a recipe needs no cleanup of its own. Use known WAN link toggles with matching cleanup, waits and diagnostic reads. Managed WAN or site-label setup requires explicit support in the reviewed runner. If unavailable, use a read-only observation instead. Do not use arbitrary commands. Use lab_status and lab_evidence with the job ID.",
+			"params": {
+				"type": "object",
+				"required": ["testbed", "lease", "fence", "recipe"],
+				"properties": {
+					"testbed": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 128,
+						"pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$"
+					},
+					"lease": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 64,
+						"pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$"
+					},
+					"fence": {
+						"type": "integer",
+						"minimum": 1,
+						"maximum": 9007199254740991
+					},
+					"recipe": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 16000
+					},
+					"qe": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 200,
+						"pattern": "^[A-Za-z0-9][A-Za-z0-9._/+-]{0,199}$",
+						"description": "The QE branch to run QE's scripts from (as QE names it, or master), a full commit, or a release (R<major>.<minor>). Omit it: the QE branch of the build the testbed runs."
+					}
+				},
+				"additionalProperties": false
+			},
+			"effect": "write",
+			"approval": "preview",
+			"previewMs": 45000,
+			"idempotent": true,
+			"scope": "parent",
+			"whenEnded": "refuse"
+		},
+		{
+			"name": "lab_deploy",
+			"description": "Load one of this chat's own lab_build or lab_import jobs onto gateways of a testbed leased to this chat: a Click DEB, infhostd, a Go daemon of the dataplane container, or gw-dev-update-pkg. component keeps the existing single-component swap for other components. gw-dev-update-pkg can't be swapped in: its postinst runs dpkg inside dpkg, which dpkg refuses (its database lock), and the swap installs it with QE's dpkg -i. Load it with persist: true — Lab unpacks it and runs its postinst outside dpkg — or deploy its components with components: [...] and persist: true. components names several artifacts of the build; with persist: true Lab builds one candidate image from the kept release with all of them, recreates each dataplane container from it, and proves the new container id, candidate image, files and required programs. Restore or the lease release puts the release image back and recreates again. Several components without persist are refused rather than becoming a sequence of swaps; infhostd cannot go by image and survives recreates anyway. The uber DEB is proved against each bundled component's files and running programs and its auxiliary files, not dpkg's exit alone. With component: gw-dev-update-pkg and persist: true, the runner builds in an offline (--network none) container, receives artifact kind bundle, unpacks it with dpkg --unpack, and runs its postinst outside dpkg for its 11 bundled DEBs; the package stays unpacked in dpkg's database. That proof applies to every candidate container, one restore puts the release image back, and a gateway's bundle record is shown in its deploy answer line. qatengine is not bundled: QAT is disabled since BWAN-11115; each gateway keeps what its release has. Use lab_status and lab_evidence with the job ID.",
+			"params": {
+				"type": "object",
+				"required": ["testbed", "lease", "fence", "build", "devices"],
+				"properties": {
+					"testbed": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 128,
+						"pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$"
+					},
+					"lease": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 64,
+						"pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$"
+					},
+					"fence": {
+						"type": "integer",
+						"minimum": 1,
+						"maximum": 9007199254740991
+					},
+					"build": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 200,
+						"pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$"
+					},
+					"devices": {
+						"type": "array",
+						"items": {
+							"type": "string",
+							"minLength": 1,
+							"maxLength": 64,
+							"pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$"
+						},
+						"minItems": 1,
+						"maxItems": 16,
+						"uniqueItems": true
+					},
+					"component": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 64,
+						"pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$"
+					},
+					"components": {
+						"type": "array",
+						"items": {
+							"type": "string",
+							"minLength": 1,
+							"maxLength": 64,
+							"pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$"
+						},
+						"minItems": 1,
+						"maxItems": 24,
+						"uniqueItems": true,
+						"description": "The build's components to put in one candidate image; requires persist: true when more than one."
+					},
+					"persist": {
+						"type": "boolean",
+						"description": "Build a candidate image from the kept release, recreate the container from it, and keep the release so restore puts the release image back. Omit for the existing swap."
+					},
+					"wait": {
+						"type": "boolean",
+						"description": "Answer when the job settles instead of at once: the same durable wait as lab_wait, within 10 minutes. A deadline cancels nothing."
+					}
+				},
+				"additionalProperties": false
+			},
+			"effect": "write",
+			"approval": "preview",
+			"previewMs": 45000,
+			"idempotent": true,
+			"scope": "parent",
+			"whenEnded": "refuse",
+			"parks": true,
+			"parkMaxMs": 600000
+		},
+		{
+			"name": "lab_restore",
+			"description": "Put back what this chat changed on gateways of its leased testbed. Name gateways and only this chat's loads come off them — that is all a named restore does, and an upgrade is put back on every gateway at once, so name none for it. Name none and Lab undoes every change of the lease, as the release does: it recreates each container from the release image, puts the release infhostd back and compares the gateways with the lease's first snapshot. For a persist deploy, restore-image and the recreate prove the release image is running again. A restore is refused while an earlier one is unproved: it takes the whole testbed or nothing. It can end restoring, or quarantined when Lab cannot prove it put the testbed back. Use lab_status and lab_evidence with the job ID.",
+			"params": {
+				"type": "object",
+				"required": ["testbed", "lease", "fence"],
+				"properties": {
+					"testbed": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 128,
+						"pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$"
+					},
+					"lease": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 64,
+						"pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$"
+					},
+					"fence": {
+						"type": "integer",
+						"minimum": 1,
+						"maximum": 9007199254740991
+					},
+					"devices": {
+						"type": "array",
+						"items": {
+							"type": "string",
+							"minLength": 1,
+							"maxLength": 64,
+							"pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$"
+						},
+						"minItems": 1,
+						"maxItems": 16,
+						"uniqueItems": true
+					}
+				},
+				"additionalProperties": false
+			},
+			"effect": "write",
+			"approval": "preview",
+			"previewMs": 45000,
+			"idempotent": true,
+			"scope": "parent",
+			"whenEnded": "refuse"
+		},
+		{
+			"name": "lab_upgrade",
+			"description": "Move the gateways of a testbed leased to this chat to a release, through its portal tenant: up to 16 gateways, with plain names. Name one release for every gateway (release: \"R7.0.166\"), or each gateway's own (releases: {\"hub1\": \"R6.4.327\", \"spoke1\": \"R7.0.166\"}), and the gateways to move (gateways: [\"hub1\"], or none for every one): a testbed whose gateways run different releases is moved in one call then, and one gateway is moved on its own. Lab reads the gateways first, and that read's job names the upgrade's job; a gateway already on its target is not moved, and one whose release Lab cannot read is refused, with what it read. It proves each gateway's software manifest and infhostd say the release. A target older than a gateway's own release needs downgrade: true. lab_restore or the release puts each gateway back to the release it ran. A readable infhostd/manifest mismatch on a whole-testbed upgrade is rebaselined by default: the proved target becomes the new baseline and there is no restore; a named mismatch needs restoreFrom. restoreFrom: \"manifest\" or \"infhostd\" keeps the restore and puts each mismatched gateway back to that reading. On a development testbed only, keep: true is an explicit whole-testbed one-way change: name release only, no other lease changes, and a readable host/manifest mismatch is admitted with a warning; a downgrade still needs downgrade: true. A complete proof becomes the new baseline and is not restored; a failure quarantines. It asks every time. Default false. Use lab_status and lab_evidence with the job IDs.",
+			"params": {
+				"type": "object",
+				"required": ["testbed", "lease", "fence"],
+				"properties": {
+					"testbed": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 128,
+						"pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$"
+					},
+					"lease": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 64,
+						"pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$"
+					},
+					"fence": {
+						"type": "integer",
+						"minimum": 1,
+						"maximum": 9007199254740991
+					},
+					"release": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 64,
+						"pattern": "^R\\d+\\.\\d+\\.\\d+([-+][A-Za-z0-9.-]+)?$",
+						"description": "One release for every gateway it moves; omit it and give releases instead."
+					},
+					"releases": {
+						"type": "object",
+						"patternProperties": {
+							"^[^\\x00-\\x1f\\x7f-\\x9f]+$": {
+								"type": "string",
+								"minLength": 1,
+								"maxLength": 64,
+								"pattern": "^R\\d+\\.\\d+\\.\\d+([-+][A-Za-z0-9.-]+)?$"
+							}
+						},
+						"description": "Each gateway’s own target release, e.g. {\"hub1\": \"R6.4.327\", \"spoke1\": \"R7.0.166\"}; it names the gateways it moves."
+					},
+					"gateways": {
+						"type": "array",
+						"items": {
+							"type": "string",
+							"minLength": 1,
+							"maxLength": 64,
+							"pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$"
+						},
+						"minItems": 1,
+						"maxItems": 16,
+						"uniqueItems": true,
+						"description": "Move these gateways only; omit for every gateway of the testbed."
+					},
+					"downgrade": {
+						"type": "boolean"
+					},
+					"keep": {
+						"type": "boolean",
+						"description": "Development only: keep a clean whole-testbed change as the new baseline, with no restore; default false."
+					},
+					"restoreFrom": {
+						"anyOf": [
+							{
+								"type": "string",
+								"const": "manifest"
+							},
+							{
+								"type": "string",
+								"const": "infhostd"
+							}
+						],
+						"description": "For a readable infhostd/manifest mismatch: the reading lab_restore or the release puts the gateway back to. Omit it for the whole-testbed default: rebaseline, no restore."
+					}
+				},
+				"additionalProperties": false
+			},
+			"effect": "write",
+			"approval": "preview",
+			"previewMs": 45000,
+			"idempotent": true,
+			"scope": "parent",
+			"whenEnded": "refuse",
+			"everyTimeIf": {
+				"keep": true
+			}
+		},
+		{
+			"name": "lab_regression",
+			"description": "Run QE regression scripts or suites, by the names QE gives them, on a testbed leased to this chat, as Autonomy's regression does: up to 8 scripts and up to 4 suites, both read from QE's own mappings. cases names up to 16 testcases, and only of named scripts — never with suites, because QE's -tc picks across every script a run has. devices runs on those gateways only (up to 16), which needs one of Ilai's own QE trees: Lab writes a reduced testbed file where QE looks for it, so a chat with only the operator's QE folder runs the whole testbed. Lab reads the gateways first, then runs them through the portal tenant when it answers; that read's job names the run's job. lab_status with the run's job gives a short block: how many scripts failed, then a line for each of up to 8 that failed (✕) or did not run (–) — script › testcase › step — its first error and whose fault it looks like (the testbed, Ilai's runner, the test) — and where a build this chat loaded was gone after the run. When the report recorded a place in the log, its last line is Read more: lab_evidence with that job, file regression.log and the offset it gives, which pages to the log around it. Use lab_status and lab_evidence with the job IDs.",
+			"params": {
+				"type": "object",
+				"required": ["testbed", "lease", "fence"],
+				"properties": {
+					"testbed": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 128,
+						"pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$"
+					},
+					"lease": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 64,
+						"pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$"
+					},
+					"fence": {
+						"type": "integer",
+						"minimum": 1,
+						"maximum": 9007199254740991
+					},
+					"scripts": {
+						"type": "array",
+						"items": {
+							"type": "string",
+							"minLength": 1,
+							"maxLength": 128,
+							"pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$"
+						},
+						"minItems": 1,
+						"maxItems": 8,
+						"uniqueItems": true
+					},
+					"suites": {
+						"type": "array",
+						"items": {
+							"type": "string",
+							"minLength": 1,
+							"maxLength": 128,
+							"pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$"
+						},
+						"minItems": 1,
+						"maxItems": 4,
+						"uniqueItems": true
+					},
+					"cases": {
+						"type": "array",
+						"items": {
+							"type": "string",
+							"minLength": 1,
+							"maxLength": 128,
+							"pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$"
+						},
+						"minItems": 1,
+						"maxItems": 16,
+						"uniqueItems": true
+					},
+					"devices": {
+						"type": "array",
+						"items": {
+							"type": "string",
+							"minLength": 1,
+							"maxLength": 64,
+							"pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$"
+						},
+						"minItems": 1,
+						"maxItems": 16,
+						"uniqueItems": true,
+						"description": "Run on these hubs and spokes only (QE gets the testbed file with just these and what they depend on); omit for the whole testbed."
+					},
+					"qe": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 200,
+						"pattern": "^[A-Za-z0-9][A-Za-z0-9._/+-]{0,199}$",
+						"description": "The QE branch to run QE's scripts from (as QE names it, or master), a full commit, or a release (R<major>.<minor>). Omit it: the QE branch of the build the testbed runs."
+					},
+					"wait": {
+						"type": "boolean",
+						"description": "Answer when the job settles instead of at once: the same durable wait as lab_wait, within 10 minutes. A deadline cancels nothing."
+					}
+				},
+				"additionalProperties": false
+			},
+			"effect": "write",
+			"approval": "preview",
+			"previewMs": 45000,
+			"idempotent": true,
+			"scope": "parent",
+			"whenEnded": "refuse",
+			"parks": true,
+			"parkMaxMs": 600000
+		},
+		{
+			"name": "lab_portal_read",
+			"description": "Queue a read-only read of the portal configuration of a testbed leased to this chat: its gateways (every one, or those named) and the objects they refer to, of the kinds named (every kind the reviewed runner knows, by default), with recent audit events. A secret shows only whether it is set. Its evidence portal.json gives each object's kind, name, id and fields, which is what lab_portal_change names — a field being listed does not promise the reviewed runner lets it be written, and a change it does not is refused in its words. Use lab_status and lab_evidence with the job ID.",
+			"params": {
+				"type": "object",
+				"required": ["testbed", "lease", "fence"],
+				"properties": {
+					"testbed": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 128,
+						"pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$"
+					},
+					"lease": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 64,
+						"pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$"
+					},
+					"fence": {
+						"type": "integer",
+						"minimum": 1,
+						"maximum": 9007199254740991
+					},
+					"devices": {
+						"type": "array",
+						"items": {
+							"type": "string",
+							"minLength": 1,
+							"maxLength": 64,
+							"pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$"
+						},
+						"minItems": 1,
+						"maxItems": 16,
+						"uniqueItems": true
+					},
+					"kinds": {
+						"type": "array",
+						"items": {
+							"type": "string",
+							"minLength": 1,
+							"maxLength": 40,
+							"pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$"
+						},
+						"minItems": 1,
+						"maxItems": 32,
+						"uniqueItems": true
+					}
+				},
+				"additionalProperties": false
+			},
+			"effect": "write",
+			"approval": "preview",
+			"previewMs": 45000,
+			"idempotent": true,
+			"scope": "parent",
+			"whenEnded": "refuse"
+		},
+		{
+			"name": "lab_device_read",
+			"description": "Queue runner 20's read-only device-read of a testbed leased to this chat: its devices (every one but those QE reaches at the hypervisor or console host, which are never read, or up to 32 named), each read without a change: its kind against QE's, each interface the testbed names against the box, its default root qdiscs, the iperf3, ip, tc and systemd-run versions, and for a client or router the preflight a device step needs (each named interface's root qdisc, PID 1 systemd, the cgroup, a no-op systemd-run scope that ran and settled; a runner 25 box also publishes its cgroup hierarchy, which gates nothing) and its fingerprint. Each device gets one line, such as \"crwan1: preflight ok\". The lease keeps the read: a later run's device steps need the preflight of every device they change, from this lease's own read that was whole and successful; a read that was not takes back the preflight of each device it read. Use lab_status and lab_evidence (device-read.json) with the job ID.",
+			"params": {
+				"type": "object",
+				"required": ["testbed", "lease", "fence"],
+				"properties": {
+					"testbed": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 128,
+						"pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$"
+					},
+					"lease": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 64,
+						"pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$"
+					},
+					"fence": {
+						"type": "integer",
+						"minimum": 1,
+						"maximum": 9007199254740991
+					},
+					"devices": {
+						"type": "array",
+						"items": {
+							"type": "string",
+							"minLength": 1,
+							"maxLength": 64,
+							"pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$"
+						},
+						"minItems": 1,
+						"maxItems": 32,
+						"uniqueItems": true
+					}
+				},
+				"additionalProperties": false
+			},
+			"effect": "write",
+			"approval": "preview",
+			"previewMs": 45000,
+			"idempotent": true,
+			"scope": "parent",
+			"whenEnded": "refuse"
+		},
+		{
+			"name": "lab_impair",
+			"description": "Hold one impairment on a device of a testbed leased to this chat, and leave it until lab_restore or the release puts it back. step is one typed device action, {impair: {router, link, loss_pct, delay_ms, jitter_ms, rate_kbit, direction, seconds}}, as the reviewed runner takes it: any device Lab writes to (a gateway, a client, or a router of any kind), on the device's own interface of the declared link, with a loss of 0 to 100 %, a delay or jitter of 0 to 2000 ms, a rate of 64 to 10000000 kbit, direction toward_gateway or both, and 1 to 1800 s — these testbeds are isolated, so a full loss is a scenario. Never the interface that carries a device's management interface, or Lab's own way in: that is refused in words. It needs the lease's own device-read to have passed on that device first, and one impairment per interface. Lab logs what undoes it before it sends it, and the runner arms the device's own timer for its lifetime. Lab refuses what it can state and shows the runner's own refusal otherwise; there is no raw command line. Use lab_status and lab_evidence with the job ID.",
+			"params": {
+				"type": "object",
+				"required": ["testbed", "lease", "fence", "why", "step"],
+				"properties": {
+					"testbed": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 128,
+						"pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$"
+					},
+					"lease": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 64,
+						"pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$"
+					},
+					"fence": {
+						"type": "integer",
+						"minimum": 1,
+						"maximum": 9007199254740991
+					},
+					"why": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 160,
+						"pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$"
+					},
+					"step": {
+						"type": "object",
+						"properties": {},
+						"additionalProperties": true
+					}
+				},
+				"additionalProperties": false
+			},
+			"effect": "write",
+			"approval": "preview",
+			"previewMs": 45000,
+			"idempotent": true,
+			"scope": "parent",
+			"whenEnded": "refuse"
+		},
+		{
+			"name": "lab_agent",
+			"description": "Start Ilai's Lab agent on a testbed leased to this chat: it reads, holds one typed impairment at a time, collects evidence and reports — in plain words, and with a recipe only if it would propose one. Give it the ask, the devices it may name (at most 8, all of the testbed's), and how long it may work (45 minutes at most, and by default). Its every call carries this lease and this fence, and a device it does not name is refused. Lab undoes what it changed when it stops, from the lease's own change log — unless the call was asked to keep it (keep: true leaves it for your own lab_restore), and a queued undo is not proof that it ran: the release puts back what is left before it frees the testbed. Its report is never proof: it is untrusted text, and Autonomy treats it as such. It has no raw command line of its own: the runner ships an exec phase and Lab reads it, but no tool of the agent sends a line, and a line the runner reads as refused is final. No snapshot, no merge and no hypervisor tool.",
+			"params": {
+				"type": "object",
+				"required": ["testbed", "lease", "fence", "ask", "devices"],
+				"properties": {
+					"testbed": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 128,
+						"pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$"
+					},
+					"lease": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 64,
+						"pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$"
+					},
+					"fence": {
+						"type": "integer",
+						"minimum": 1,
+						"maximum": 9007199254740991
+					},
+					"ask": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 2000,
+						"pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$"
+					},
+					"devices": {
+						"type": "array",
+						"items": {
+							"type": "string",
+							"minLength": 1,
+							"maxLength": 64,
+							"pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$"
+						},
+						"minItems": 1,
+						"maxItems": 8,
+						"uniqueItems": true
+					},
+					"minutes": {
+						"type": "number",
+						"minimum": 1,
+						"maximum": 45
+					},
+					"keep": {
+						"type": "boolean",
+						"description": "Leave what it changed on this lease's log for your own lab_restore (unset: Lab undoes it)"
+					}
+				},
+				"additionalProperties": false
+			},
+			"effect": "read",
+			"scope": "parent",
+			"whenEnded": "refuse",
+			"chatEpoch": false,
+			"delegates": true
+		},
+		{
+			"name": "lab_portal_preview",
+			"description": "Dry run: check a portal change against the reviewed runner before anything is queued, and show the card lab_portal_change would show. The same arguments as lab_portal_change (testbed, lease, fence, why, change: one declaration or a list of up to 8). It answers the declaration's stamp, its field classes, whether a person approves such a change every time (everyTime), what it changes in a line each, and the gateways of the testbed it can affect. Nothing is queued, nothing is written, and no person is asked; a declaration the runner's manifest refuses is answered with its own words and where. Apply it with lab_portal_change.",
+			"params": {
+				"type": "object",
+				"required": ["testbed", "lease", "fence", "why", "change"],
+				"properties": {
+					"testbed": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 128,
+						"pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$"
+					},
+					"lease": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 64,
+						"pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$"
+					},
+					"fence": {
+						"type": "integer",
+						"minimum": 1,
+						"maximum": 9007199254740991
+					},
+					"why": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 160,
+						"pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$"
+					},
+					"change": {
+						"anyOf": [
+							{
+								"type": "object",
+								"properties": {},
+								"additionalProperties": true
+							},
+							{
+								"type": "array",
+								"items": {
+									"type": "object",
+									"properties": {},
+									"additionalProperties": true
+								},
+								"minItems": 1,
+								"maxItems": 8
+							}
+						]
+					}
+				},
+				"additionalProperties": false
+			},
+			"effect": "read",
+			"scope": "parent",
+			"whenEnded": "allow",
+			"chatEpoch": false
+		},
+		{
+			"name": "lab_portal_change",
+			"description": "Change the portal configuration of a testbed leased to this chat, through its portal tenant. change is one declaration, or a list of up to 8 for different objects: {\"object\": {\"kind\": \"gateway\", \"device\": \"<gateway>\"} or {\"kind\": \"<kind>\", \"name\": \"<name>\"}, \"patch\": [{\"op\": \"replace\" | \"add\" | \"remove\", \"field\": \"<field>\", \"key\"?: \"<key>\", \"value\"?: <value>}]}, or {\"object\", \"op\": \"create\", \"fields\": {...}}, or {\"object\", \"op\": \"delete\"}. Never write a secret's value: {\"secret\": \"generate\"} makes a new one nobody is shown, {\"secret\": \"ref:<name>\"} takes the entry of that name from the operator's Lab secrets, and a write-only secret also needs \"restore\": \"ref:<name>\" with its current value there. An outside address is {\"destination\": \"<name>\"} from the operator's list. Software versions change through lab_upgrade. Read the kinds and fields with lab_portal_read first. Lab checks the declaration against the reviewed runner, asks a person the first time in this chat and for every careful, secret, identity or path change, applies it and proves it delivered, and puts it back at lab_restore or release. It refuses while a build of this chat is loaded on the testbed or an upgrade of it is unproved: put those back first. Use lab_status and lab_evidence with the job ID.",
+			"params": {
+				"type": "object",
+				"required": ["testbed", "lease", "fence", "why", "change"],
+				"properties": {
+					"testbed": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 128,
+						"pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$"
+					},
+					"lease": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 64,
+						"pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$"
+					},
+					"fence": {
+						"type": "integer",
+						"minimum": 1,
+						"maximum": 9007199254740991
+					},
+					"why": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 160,
+						"pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$"
+					},
+					"change": {
+						"anyOf": [
+							{
+								"type": "object",
+								"properties": {},
+								"additionalProperties": true
+							},
+							{
+								"type": "array",
+								"items": {
+									"type": "object",
+									"properties": {},
+									"additionalProperties": true
+								},
+								"minItems": 1,
+								"maxItems": 8
+							}
+						]
+					}
+				},
+				"additionalProperties": false
+			},
+			"effect": "write",
+			"approval": "preview",
+			"previewMs": 45000,
+			"idempotent": true,
+			"scope": "parent",
+			"whenEnded": "refuse",
+			"chatEpoch": false,
+			"asks": true
+		},
+		{
+			"name": "lab_session_open",
+			"description": "Request an attended debug session on this chat's leased testbed. Commands are diagnostic reads and are recorded. A person must approve. Never available to unattended chats.",
+			"params": {
+				"type": "object",
+				"required": ["testbed", "lease", "fence", "why"],
+				"properties": {
+					"testbed": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 128,
+						"pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$"
+					},
+					"lease": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 64,
+						"pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$"
+					},
+					"fence": {
+						"type": "integer",
+						"minimum": 1,
+						"maximum": 9007199254740991
+					},
+					"why": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 160,
+						"pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$"
+					}
+				},
+				"additionalProperties": false
+			},
+			"effect": "write",
+			"approval": "preview",
+			"previewMs": 45000,
+			"idempotent": true,
+			"scope": "parent",
+			"whenEnded": "refuse",
+			"chatEpoch": false,
+			"follows": "session-await",
+			"attended": true,
+			"texts": {
+				"unattended": "unattended: this chat is unattended, so it opens no debug session. A debug session runs commands on a gateway and needs a person in the chat to approve it. Next: lab_probe()."
+			},
+			"card": {
+				"choices": [
+					{
+						"decision": "once",
+						"label": "Ask before each command",
+						"detail": "Approval ends with this session or its lease, whichever is sooner"
+					}
+				]
+			}
+		},
+		{
+			"name": "lab_session_run",
+			"description": "Queue one recorded diagnostic read, or a WAN interval setting if supported by the reviewed runner. A read is one line of the programs the screen knows, each with the exact options it takes: bridge, cat, date, df, dig, docker, ethtool, free, grep, head, hostname, ip, iptables, journalctl, jq, ls, lsmod, nft, nslookup, ping, ps, ss, stat, sudo, supervisorctl, sysctl, systemctl, tail, tc, test, traceroute, uname, uptime, vtysh, wc — a log or state file of the allowlist (the gateway's /var/log, its container logs, its workdir's own *.log, *.txt, *.status and *.state, /proc/net, /proc/meminfo, /etc/os-release and their like) through cat, head, tail, ls, stat, wc and grep -F -- (grep -F needs the --); its configuration through one fixed jq query of a few keys on /infroot/workdir/inf_config.json or /infgw/inf_config.json, with sudo -n for those alone; and the state commands, tc taking qdisc or class with show (tc qdisc show, not tc show), ps taking aux, -ef or -eo/-o with the columns the screen knows, and vtysh -c show of routes, BGP, OSPF, BFD and interfaces, never running-config. These are reads the screen takes, from its own table: cat /proc/meminfo; tail -n 200 /var/log/syslog; grep -F -- \"link down\" /var/log/messages; ls -l /var/log; stat /proc/uptime; wc -l /var/log/syslog; and the rest are listed in it the same way. Reads compose with |, ;, && and || — never a redirect, a substitution, a background process, a glob or a transfer — and no secret, no whole configuration and no write. Needs an approved debug session and its lease and fence. In Auto, click 'Allow commands in this session' in Lab first. Never available to unattended chats.",
+			"params": {
+				"type": "object",
+				"required": ["testbed", "lease", "fence", "session", "device"],
+				"properties": {
+					"testbed": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 128,
+						"pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$"
+					},
+					"lease": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 64,
+						"pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$"
+					},
+					"fence": {
+						"type": "integer",
+						"minimum": 1,
+						"maximum": 9007199254740991
+					},
+					"session": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 64,
+						"pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$"
+					},
+					"device": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 64,
+						"pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$"
+					},
+					"command": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 500,
+						"pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$"
+					},
+					"wanProbe": {
+						"type": "object",
+						"required": ["link", "milliseconds"],
+						"properties": {
+							"link": {
+								"type": "string",
+								"minLength": 1,
+								"maxLength": 32,
+								"pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$"
+							},
+							"milliseconds": {
+								"type": "integer",
+								"minimum": 100,
+								"maximum": 30000
+							}
+						},
+						"additionalProperties": false
+					}
+				},
+				"additionalProperties": false
+			},
+			"effect": "write",
+			"approval": "preview",
+			"previewMs": 45000,
+			"idempotent": true,
+			"scope": "parent",
+			"whenEnded": "refuse",
+			"chatEpoch": false,
+			"asks": true,
+			"attended": true,
+			"texts": {
+				"unattended": "unattended: this chat is unattended, so it opens no debug session. A debug session runs commands on a gateway and needs a person in the chat to approve it. Next: lab_probe()."
+			},
+			"card": {
+				"choices": [
+					{
+						"decision": "once",
+						"label": "Allow once",
+						"detail": "Run it this one time"
+					}
+				]
+			}
+		},
+		{
+			"name": "lab_session_close",
+			"description": "Close a debug session and end its lease. Lab restores any gateway used in the session before freeing it.",
+			"params": {
+				"type": "object",
+				"required": ["testbed", "lease", "fence", "session"],
+				"properties": {
+					"testbed": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 128,
+						"pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$"
+					},
+					"lease": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 64,
+						"pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$"
+					},
+					"fence": {
+						"type": "integer",
+						"minimum": 1,
+						"maximum": 9007199254740991
+					},
+					"session": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 64,
+						"pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$"
+					}
+				},
+				"additionalProperties": false
+			},
+			"effect": "read",
+			"scope": "parent",
+			"whenEnded": "allow",
+			"chatEpoch": false,
+			"whenUnattended": "refuse",
+			"texts": {
+				"unattended": "unattended: this chat is unattended, so it opens no debug session. A debug session runs commands on a gateway and needs a person in the chat to approve it.\nNext: lab_probe()"
+			}
+		},
+		{
+			"name": "lab_shell",
+			"description": "Run any shell line on one device of a testbed leased to this chat, and bring back what it produced. This is full debugging access, not a typed read: `perf record`/`top`/`stat`, per-thread CPU, a process's own /proc/<pid>/status and smaps_rollup, pmap, gdb on a core with symbols, strace. The line runs under `bash -lc` on the gateway VM itself (where: \"host\") or inside its dataplane container (where: \"container\", the default for a gateway), for seconds (default 120, at most 1800) inside its own `timeout` on the box, and is sent by the reviewed runner (runner 29's shell phase): there is no allowlist, and Lab reads nothing of the line. Give command as one line; put takes files from this machine (path) and where they go on the device (to), so a chat can bring its own static perf, gdb or strace; fetch names files on the device to copy back. The answer is the line's exit status, the tail of what it printed (masked and bounded: truncated says how much was cut), and for each fetched file a LOCAL path on this machine with its size and SHA-256 — Lab publishes it under the job's evidence, so `perf report` or `gdb` can be run on it locally, with an unstripped binary of this chat's own lab_build or lab_import. Lab knows the way in: the chat never sees a password, a key or the jump host. A person approves this chat's first line on a lease (in Auto too); later lines on that lease do not ask. It is a change made by hand: every lab_shell is on the lease's change log, lab_restore and the release always do the FULL restore (each container recreated from the release image, the lease's upgrades put back, every put destination removed, then the comparison with the lease's first snapshot), and a change made on the gateway itself (where: \"host\") may not be undoable — such a lease ends quarantined, naming it. Use lab_status and lab_evidence with the job ID.",
+			"params": {
+				"type": "object",
+				"required": ["testbed", "lease", "fence", "device", "command"],
+				"properties": {
+					"testbed": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 128,
+						"pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$"
+					},
+					"lease": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 64,
+						"pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$"
+					},
+					"fence": {
+						"type": "integer",
+						"minimum": 1,
+						"maximum": 9007199254740991
+					},
+					"device": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 64,
+						"pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$"
+					},
+					"command": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 8000
+					},
+					"where": {
+						"anyOf": [
+							{
+								"type": "string",
+								"const": "host"
+							},
+							{
+								"type": "string",
+								"const": "container"
+							}
+						],
+						"description": "Where the line runs: \"container\" (a gateway's dataplane container, the default for a gateway) or \"host\" (the gateway VM itself)."
+					},
+					"seconds": {
+						"type": "integer",
+						"minimum": 1,
+						"maximum": 1800
+					},
+					"put": {
+						"type": "array",
+						"items": {
+							"type": "object",
+							"required": ["path", "to"],
+							"properties": {
+								"path": {
+									"type": "string",
+									"minLength": 1,
+									"maxLength": 4096
+								},
+								"to": {
+									"type": "string",
+									"minLength": 1,
+									"maxLength": 4096
+								}
+							},
+							"additionalProperties": false
+						},
+						"maxItems": 8,
+						"description": "Files on this machine to upload, and where to put them."
+					},
+					"fetch": {
+						"type": "array",
+						"items": {
+							"type": "string",
+							"minLength": 1,
+							"maxLength": 4096
+						},
+						"maxItems": 16,
+						"description": "Absolute paths on the device to copy back beside the job."
+					}
+				},
+				"additionalProperties": false
+			},
+			"effect": "write",
+			"approval": "preview",
+			"previewMs": 45000,
+			"idempotent": true,
+			"scope": "parent",
+			"whenEnded": "refuse",
+			"chatEpoch": false,
+			"asks": true,
+			"timeoutMs": 1800000
+		},
+		{
+			"name": "lab_evidence",
+			"description": "Read a Lab job's record summary, or one page of a named evidence file: a limit of 4 to 12000 bytes, and this chat is served at most 7,600 of them. Only a file the job recorded and indexed, of the text kinds Lab pages, is read: result.json, runner.log, regression.log (REGRESSION_LOG), portal.json, portal-change.json, device-read.json and impair.json. A capture, a core file, a probe's program.log and a runner's private log are listed but never paged, and a file that does not match the checksum the job indexed is refused. No lease needed. Use the returned next offset to continue.",
+			"params": {
+				"type": "object",
+				"required": ["job"],
+				"properties": {
+					"job": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 200,
+						"pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$"
+					},
+					"file": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 256,
+						"pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$"
+					},
+					"offset": {
+						"type": "integer",
+						"minimum": 0,
+						"maximum": 9007199254740991
+					},
+					"limit": {
+						"type": "integer",
+						"minimum": 4,
+						"maximum": 12000
+					}
+				},
+				"additionalProperties": false
+			},
+			"effect": "read",
+			"scope": "any",
+			"whenEnded": "allow",
+			"chatEpoch": false
+		},
+		{
+			"name": "lab_reserve",
+			"description": "Reserve a testbed for this chat through Lab. Give its name or what you want. Purpose text is visible to colleagues. The default is 2 h; the maximum is 4 h. With queue:true Lab waits up to 10 min if it is not free.",
+			"params": {
+				"type": "object",
+				"required": ["purposeText"],
+				"properties": {
+					"testbed": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 128,
+						"pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$"
+					},
+					"want": {
+						"type": "object",
+						"properties": {
+							"pool": {
+								"type": "string",
+								"minLength": 1,
+								"maxLength": 64,
+								"pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$"
+							},
+							"kind": {
+								"type": "string",
+								"minLength": 1,
+								"maxLength": 64,
+								"pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$"
+							},
+							"release": {
+								"type": "string",
+								"minLength": 1,
+								"maxLength": 64,
+								"pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$"
+							}
+						},
+						"additionalProperties": false
+					},
+					"purposeText": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 1000
+					},
+					"hours": {
+						"type": "number",
+						"minimum": 0.25,
+						"maximum": 4
+					},
+					"queue": {
+						"type": "boolean"
+					}
+				},
+				"additionalProperties": false
+			},
+			"effect": "write",
+			"approval": "preview",
+			"previewMs": 45000,
+			"scope": "parent",
+			"whenEnded": "refuse",
+			"chatEpoch": false,
+			"endedWhileRunning": true
+		},
+		{
+			"name": "lab_extend",
+			"description": "Extend this chat's lease by the given hours, within Lab's total limit. Use the testbed, lease and fence from lab_status or lab_reserve.",
+			"params": {
+				"type": "object",
+				"required": ["lease", "fence", "testbed", "hours"],
+				"properties": {
+					"lease": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 64,
+						"pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$"
+					},
+					"fence": {
+						"type": "integer",
+						"minimum": 1,
+						"maximum": 9007199254740991
+					},
+					"testbed": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 128,
+						"pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$"
+					},
+					"hours": {
+						"type": "number",
+						"exclusiveMinimum": 0,
+						"maximum": 4
+					}
+				},
+				"additionalProperties": false
+			},
+			"effect": "write",
+			"approval": "preview",
+			"previewMs": 45000,
+			"scope": "parent",
+			"whenEnded": "refuse",
+			"stamp": {
+				"ended": true
+			},
+			"chatEpoch": false
+		},
+		{
+			"name": "lab_release",
+			"description": "End this chat's lease. Lab puts a changed testbed back before it frees it, including restoring the kept release image and recreating the container after a persist deploy, so this answers restoring (the testbed is still Lab's until that is proved) or quarantined (Lab could not prove it) as well as released: it is not free the moment you call it. Use lab_status to see when it is.",
+			"params": {
+				"type": "object",
+				"required": ["lease", "fence"],
+				"properties": {
+					"lease": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 64,
+						"pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$"
+					},
+					"fence": {
+						"type": "integer",
+						"minimum": 1,
+						"maximum": 9007199254740991
+					}
+				},
+				"additionalProperties": false
+			},
+			"effect": "read",
+			"scope": "parent",
+			"whenEnded": "allow",
+			"chatEpoch": false
+		},
+		{
+			"name": "lab_cancel",
+			"description": "Cancel this chat's queued reservation (queue entry id) or a queued or running Lab job (job id).",
+			"params": {
+				"type": "object",
+				"properties": {
+					"queue": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 64,
+						"pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$"
+					},
+					"job": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 200,
+						"pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$"
+					}
+				},
+				"additionalProperties": false
+			},
+			"effect": "read",
+			"scope": "parent",
+			"whenEnded": "allow",
+			"chatEpoch": false
+		},
+		{
+			"name": "lab_agent_report",
+			"description": "End your investigation with one report: what you found, in plain words, and a recipe only if you would propose one. Lab builds the report around this text — the lease, your steps and what it undid come from its own records — and its proof is always false: a report is never proof.",
+			"params": {
+				"type": "object",
+				"required": ["findings"],
+				"properties": {
+					"findings": {
+						"type": "string",
+						"maxLength": 2000
+					},
+					"recipe": {
+						"type": "string",
+						"maxLength": 16000
+					},
+					"recipe_problems": {
+						"type": "array",
+						"items": {
+							"type": "string",
+							"maxLength": 300
+						},
+						"maxItems": 20
+					}
+				},
+				"additionalProperties": false
+			},
+			"effect": "read",
+			"scope": "profile",
+			"whenEnded": "allow",
+			"chatEpoch": false
+		},
+		{
+			"name": "lab_agent_status",
+			"description": "The lease you hold and the jobs on it: each job's state and its one-line summary, or one job's. Reads only.",
+			"params": {
+				"type": "object",
+				"properties": {
+					"job": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 200,
+						"pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$"
+					}
+				},
+				"additionalProperties": false
+			},
+			"effect": "read",
+			"scope": "profile",
+			"whenEnded": "allow",
+			"chatEpoch": false
+		},
+		{
+			"name": "lab_agent_evidence",
+			"description": "One job's evidence: its state and summary, its files, and one page of one file — a limit of 4 to 12000 bytes. Only a text file the job recorded and indexed is paged. Reads only.",
+			"params": {
+				"type": "object",
+				"required": ["job"],
+				"properties": {
+					"job": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 200,
+						"pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$"
+					},
+					"file": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 64,
+						"pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$"
+					},
+					"offset": {
+						"type": "integer",
+						"minimum": 0
+					},
+					"limit": {
+						"type": "integer",
+						"minimum": 4,
+						"maximum": 12000
+					}
+				},
+				"additionalProperties": false
+			},
+			"effect": "read",
+			"scope": "profile",
+			"whenEnded": "allow",
+			"chatEpoch": false
+		},
+		{
+			"name": "lab_agent_probe",
+			"description": "Probe the devices of your delegation: the catalogue's checks (logs:click, interfaces, …) read on each, as one job. Up to 8 devices, up to 16 checks, and 5 to 200 lines of each check's output. Reads only.",
+			"params": {
+				"type": "object",
+				"required": ["devices", "checks"],
+				"properties": {
+					"devices": {
+						"type": "array",
+						"items": {
+							"type": "string",
+							"minLength": 1,
+							"maxLength": 64,
+							"pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$"
+						},
+						"minItems": 1,
+						"maxItems": 8,
+						"uniqueItems": true
+					},
+					"checks": {
+						"type": "array",
+						"items": {
+							"type": "string",
+							"minLength": 1,
+							"maxLength": 64,
+							"pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$"
+						},
+						"minItems": 1,
+						"maxItems": 16,
+						"uniqueItems": true
+					},
+					"lines": {
+						"type": "integer",
+						"minimum": 5,
+						"maximum": 200
+					}
+				},
+				"additionalProperties": false
+			},
+			"effect": "read",
+			"scope": "profile",
+			"whenEnded": "allow",
+			"chatEpoch": false
+		},
+		{
+			"name": "lab_agent_run",
+			"description": "Run one recipe on your lease: the reviewed runner's YAML, with the typed device steps and the observations it names. A recipe may hold an impairment for the run's length and Lab journals its undo; an impairment you want to hold past the run is lab_agent_impair. Reads the job's evidence afterwards.",
+			"params": {
+				"type": "object",
+				"required": ["recipe"],
+				"properties": {
+					"recipe": {
+						"type": "string",
+						"maxLength": 16000
+					}
+				},
+				"additionalProperties": false
+			},
+			"effect": "read",
+			"scope": "profile",
+			"whenEnded": "allow",
+			"chatEpoch": false
+		},
+		{
+			"name": "lab_agent_regression",
+			"description": "Run QE's regression scripts or suites on your lease, as one job: up to 8 scripts or up to 4 suites, one of the two, and up to 16 testcases (cases) of named scripts, never with suites. Reads the job's evidence afterwards.",
+			"params": {
+				"type": "object",
+				"properties": {
+					"scripts": {
+						"type": "array",
+						"items": {
+							"type": "string",
+							"minLength": 1,
+							"maxLength": 200,
+							"pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$"
+						},
+						"maxItems": 8,
+						"uniqueItems": true
+					},
+					"suites": {
+						"type": "array",
+						"items": {
+							"type": "string",
+							"minLength": 1,
+							"maxLength": 200,
+							"pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$"
+						},
+						"maxItems": 4,
+						"uniqueItems": true
+					},
+					"cases": {
+						"type": "array",
+						"items": {
+							"type": "string",
+							"minLength": 1,
+							"maxLength": 200,
+							"pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$"
+						},
+						"maxItems": 16,
+						"uniqueItems": true
+					}
+				},
+				"additionalProperties": false
+			},
+			"effect": "read",
+			"scope": "profile",
+			"whenEnded": "allow",
+			"chatEpoch": false
+		},
+		{
+			"name": "lab_agent_portal_read",
+			"description": "Read the portal configuration of your lease's gateways (and what they refer to): the named gateways and up to 16 kinds, or — with no device named — every gateway of the lease, not only the devices your delegation names. Reads only.",
+			"params": {
+				"type": "object",
+				"properties": {
+					"devices": {
+						"type": "array",
+						"items": {
+							"type": "string",
+							"minLength": 1,
+							"maxLength": 64,
+							"pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$"
+						},
+						"maxItems": 8,
+						"uniqueItems": true
+					},
+					"kinds": {
+						"type": "array",
+						"items": {
+							"type": "string",
+							"minLength": 1,
+							"maxLength": 64,
+							"pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$"
+						},
+						"maxItems": 16,
+						"uniqueItems": true
+					}
+				},
+				"additionalProperties": false
+			},
+			"effect": "read",
+			"scope": "profile",
+			"whenEnded": "allow",
+			"chatEpoch": false
+		},
+		{
+			"name": "lab_agent_device_read",
+			"description": "Read your delegation's devices without changing them (up to 8, or every device of the delegation): each one's kind, interfaces, root qdiscs, tool versions and the preflight a device step needs. The lease keeps the read; a step needs its preflight. Reads only.",
+			"params": {
+				"type": "object",
+				"properties": {
+					"devices": {
+						"type": "array",
+						"items": {
+							"type": "string",
+							"minLength": 1,
+							"maxLength": 64,
+							"pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$"
+						},
+						"maxItems": 8,
+						"uniqueItems": true
+					}
+				},
+				"additionalProperties": false
+			},
+			"effect": "read",
+			"scope": "profile",
+			"whenEnded": "allow",
+			"chatEpoch": false
+		},
+		{
+			"name": "lab_agent_impair",
+			"description": "Hold one impairment on a device of your delegation and leave it until Lab puts it back: step is one typed device action, {impair: {router, link, loss_pct, delay_ms, jitter_ms, rate_kbit, direction, seconds}}, as the reviewed runner takes it — any device Lab writes to, loss 0-100 %, delay or jitter 0-2000 ms, rate 64-10000000 kbit, direction toward_gateway or both, 1-1800 s, and never an interface that carries a management interface. There is no raw command line tool: the runner ships an exec phase and Lab reads it, but nothing here sends a line, and a line the runner reads as refused is final. Lab logs what undoes it before it sends it, and undoes it when you stop.",
+			"params": {
+				"type": "object",
+				"required": ["device", "why", "step"],
+				"properties": {
+					"device": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 64,
+						"pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$"
+					},
+					"why": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 160,
+						"pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$"
+					},
+					"step": {
+						"type": "object",
+						"properties": {},
+						"additionalProperties": true
+					}
+				},
+				"additionalProperties": false
+			},
+			"effect": "read",
+			"scope": "profile",
+			"whenEnded": "allow",
+			"chatEpoch": false
+		}
+	]
+}
