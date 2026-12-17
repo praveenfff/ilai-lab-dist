@@ -4,7 +4,7 @@ The built, installable copy of **Ilai Lab** — the `lab` extension (testbeds, b
 
 Install it on a device with `ilai-agent ext install git:github.com/praveenfff/ilai-lab-dist` (or Settings › Devices › the device › Extensions › From GitHub: `git:github.com/praveenfff/ilai-lab-dist`).
 
-The source is [praveenfff/ilai-lab](https://github.com/praveenfff/ilai-lab), private, in its `extension/` folder; this repository holds only what `extension/scripts/build-dist.mjs` builds from it (`main.mjs`, `lib.mjs`, the manifest, `chat/`, `runner-bundle/`, `runner-pin.json`, this README, `LICENSE` and `.gitignore`).
+The source is [praveenfff/ilai-lab](https://github.com/praveenfff/ilai-lab), private, in its `extension/` folder; this repository holds only what `extension/scripts/build-dist.mjs` builds from it (`main.mjs`, `lib.mjs`, `cli.mjs`, the manifest, `chat/`, `runner-bundle/`, `runner-pin.json`, this README, `LICENSE` and `.gitignore`).
 
 This build bundles the pinned QE reproduction runner (runner 31, tag `runner-v31`) in `runner-bundle/`, taken from tag runner-v31 of the runner repository and verified file by file against `runner-pin.json`, `VERSION` and `PINS`.
 

@@ -30,6 +30,7 @@
 			"entry": "main.mjs",
 			"mode": "unit",
 			"unit": "ilai-lab.service",
+			"cli": "cli.mjs",
 			"setup": [
 				"lab",
 				"install"
