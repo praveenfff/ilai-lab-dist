@@ -11,7 +11,8 @@
 		"extension": 1,
 		"id": "lab",
 		"os": [
-			"linux"
+			"linux",
+			"darwin"
 		],
 		"app": {
 			"title": "Lab",
@@ -48,8 +49,8 @@
 			"present": "config.json",
 			"texts": {
 				"setup": "install Lab again in Settings › Extensions: its package writes its settings and starts its service",
-				"down": "turn it on in Settings › Extensions, or start its unit: `systemctl --user start ilai-lab.service`",
-				"elsewhere": "Lab's service runs on a Linux device (a systemd user service), not this one: add a Linux device (Settings › Add device) and install the Lab extension there"
+				"down": "turn it on in Settings › Extensions (its row's switch)",
+				"elsewhere": "Lab runs on a Linux or macOS device, not this one: add one in Settings › Add device and install the Lab extension there"
 			},
 			"legacy": {
 				"wire": "nested",
