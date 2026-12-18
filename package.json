@@ -47,8 +47,8 @@
 			],
 			"present": "config.json",
 			"texts": {
-				"setup": "run `{cli} lab install` on it",
-				"down": "Start Lab with `{cli} lab service on`",
+				"setup": "install Lab again in Settings › Extensions: its package writes its settings and starts its service",
+				"down": "turn it on in Settings › Extensions, or start its unit: `systemctl --user start ilai-lab.service`",
 				"elsewhere": "Lab's service runs on a Linux device (a systemd user service), not this one: add a Linux device (Settings › Add device) and install the Lab extension there"
 			},
 			"legacy": {
