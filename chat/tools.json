@@ -1,5 +1,5 @@
 {
-	"preamble": "Lab's tools book, prove and undo; prefer them. For a leased testbed, lab_shell runs any line Lab knows the way in for, and puts the testbed back afterwards: prefer it to ssh, docker exec or QE tooling of your own, and use those only when the person asks, or on your own on a testbed leased to this chat. First say if Lab shows it leased to someone else. A hand change Lab did not make is one Lab neither sees nor undoes (a lease's release compares the testbed with its first snapshot and may quarantine it). To load a binary or DEB the person built themselves, use lab_import then lab_deploy (proof and undo).",
+	"preamble": "Lab's tools book, prove and undo; prefer them. For a leased testbed, lab_shell runs any line Lab knows the way in for, and puts the testbed back afterwards: prefer it to ssh, docker exec or QE tooling of your own, and use those only when the person asks, or on your own on a testbed leased to this chat. First say if Lab shows it leased to someone else. A hand change Lab did not make is one Lab neither sees nor undoes (a lease's release compares the testbed with its first snapshot and may quarantine it). To load a binary or DEB the person built themselves, use lab_import then lab_deploy (proof and undo). To load a build onto a gateway named by its address, outside any lease, use lab_deploy_ip with the SSH login the person gives: Lab cannot put that gateway back.",
 	"tools": [
 		{
 			"name": "lab_hello",
@@ -626,6 +626,62 @@
 			"whenEnded": "refuse",
 			"parks": true,
 			"parkMaxMs": 600000
+		},
+		{
+			"name": "lab_deploy_ip",
+			"description": "Load one of this chat's own lab_build or lab_import builds onto a gateway given by its address (an IPv4 address or host name), OUTSIDE any Lab lease: a Click DEB, installed in the gateway's dataplane container (docker cp, dpkg -i --force-overwrite, click restarted) and proved by the md5 of the running click (/proc/<pid>/exe). The gateway is reached over SSH with the user and password given in the call; the password is used for this call only and is never recorded or shown. Lab keeps no lease, snapshot or restore on this gateway: it cannot put it back, so a person approves every call and an unattended chat is refused. Ask the person for the gateway's address and SSH login.",
+			"params": {
+				"type": "object",
+				"required": ["build", "address", "user", "password"],
+				"properties": {
+					"build": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 200,
+						"pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$"
+					},
+					"component": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 64,
+						"pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$"
+					},
+					"address": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 253,
+						"pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$"
+					},
+					"port": {
+						"type": "number",
+						"minimum": 1,
+						"maximum": 65535
+					},
+					"user": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 64,
+						"pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$"
+					},
+					"password": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 4096
+					}
+				},
+				"additionalProperties": false
+			},
+			"effect": "write",
+			"approval": "preview",
+			"previewMs": 45000,
+			"scope": "parent",
+			"whenEnded": "refuse",
+			"everyTime": true,
+			"whenUnattended": "refuse",
+			"texts": {
+				"unattended": "unattended: This chat is unattended, so it cannot load a build onto a gateway by its address: a person must give the gateway's SSH login and approve each call."
+			},
+			"timeoutMs": 600000
 		},
 		{
 			"name": "lab_restore",
