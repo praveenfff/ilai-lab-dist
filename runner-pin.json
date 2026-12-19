@@ -1,11 +1,11 @@
 {
 	"repo": "praveenfff/ilai-lab",
-	"tag": "runner-v31",
-	"version": 31,
+	"tag": "runner-v32",
+	"version": 32,
 	"capabilities": {
 		"wanProbeWrites": true,
 		"siteLabelWrites": true,
-		"deviceManifest": "6c690a9cbd7fa79cd8cd054d5e09983390c6e9c0b8f70211880a037df35001b6",
+		"deviceManifest": "28950482a8a487d796a4d50e5b9d8e2c17a2dda7257e0cefe3669a3e1a109871",
 		"deviceActions": ["traffic", "impair", "router_link"],
 		"exec": true,
 		"lightRead": true,
@@ -33,7 +33,7 @@
 		"uploadFanout": true,
 		"shell": true,
 		"portalRead": true,
-		"portalManifest": "f8961567c01b6ab62230aa3a1f91c39749ad2c2ae660a4b2d0847b04b8aa2cca",
+		"portalManifest": "65f668548ef8978d4b99dd26e035983d8ce0daa6fcec9d1e9746f1886c13b424",
 		"portalFields": {
 			"address_group": ["addresses", "description", "metadata_tags", "name", "usage_type"],
 			"ca_certificate": ["client_auth", "disabled", "name", "pem"],
@@ -178,7 +178,7 @@
 	},
 	"dir": "dplane/tests/ilai_repro",
 	"files": {
-		"ilai_repro_runner.py": "1084b4a47bb61f31b9f83909aba2cfd8de6c439be6633b4839db86c4a965f348",
+		"ilai_repro_runner.py": "f057672a144c3b7f76f3ffd801876418a06eb628be4584094035d39ede426022",
 		"mapping.yaml": "5f8500f6b4a6fcb216779f46c11537d86c7f5f3321e22839318430a80c02dc45",
 		"harness_policy.py": "0f3407f63a9708f0092430c083ccb80df28e98085a123038f7019107749b50a4",
 		"ilai_recipe_regression.py": "75f674cdfab5fb1ae04ea4a1b2f4f27a5167ef249149b9aa2d5314cff8e86a40",
@@ -228,7 +228,8 @@
 			"79d4adbdd38e9656dfa9af1135d3f5c4ac727d066af65d43535b5413385ba232",
 			"6aa8f74867378e36c7a1e3ebc2bf623151d011e768211c3a46e9952597af1a37",
 			"ec40be27e960ea04616152e62af28d172642116070bce3c462ebf8d171369be7",
-			"bbf5074287ccf131e38285f85ee19b5667f0ad6e054c5be14d792074d0efa8f2"
+			"bbf5074287ccf131e38285f85ee19b5667f0ad6e054c5be14d792074d0efa8f2",
+			"1084b4a47bb61f31b9f83909aba2cfd8de6c439be6633b4839db86c4a965f348"
 		],
 		"harness_policy.py": [
 			"529672aa39ce4153744179d532228f3dbede93c06add043c913f650fc0e1249d",
@@ -331,6 +332,7 @@
 		"a779efc30185dd8f919f8bd420bdb1b83de1af242fc1f70740a387c58997d533": 29,
 		"35df5ef5126772dcfc80c97d853d3883e1f8936ea7025fe55c31a7829b6f4120": 30,
 		"bbf5074287ccf131e38285f85ee19b5667f0ad6e054c5be14d792074d0efa8f2": 30,
-		"2fb274292213145035ab932d59dd6d1c021341c620f40c635151d31dd6a61869": 30
+		"2fb274292213145035ab932d59dd6d1c021341c620f40c635151d31dd6a61869": 30,
+		"1084b4a47bb61f31b9f83909aba2cfd8de6c439be6633b4839db86c4a965f348": 31
 	}
 }

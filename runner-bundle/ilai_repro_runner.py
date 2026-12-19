@@ -185,7 +185,7 @@ from pyats import aetest, topology
 
 # The runner's version, in every result it writes ("runner"): Ilai pins it (agent/src/autonomy/runner-pin.json) with the
 # files' sha256, and installs a newer one into the QE tree by itself.
-RUNNER_VERSION = 31
+RUNNER_VERSION = 32
 
 INF_CONFIG = "/infroot/workdir/inf_config.json"
 # The tenant's controllers as the gateway was given them (iss_controllers), read-only, on the host: jq, or python3 where
@@ -3643,7 +3643,7 @@ _PRIVATE_HOST_KEY_ALGORITHMS = {"ssh-ed25519": "ssh-ed25519", "ecdsa-sha2-nistp2
 # a session the runner opened, so a phase whose teardown ledger is read by its receipt -- the light read's -- must know
 # about it: QE's own sessions closing proves nothing about a transport still being dialled.)
 _private_ssh_phase = {"learned": {}, "expected": None, "refused": {}, "changed": [], "read": {}, "handles": {},
-                      "deferred": set(), "proved": {}, "compare_proved": False, "unproved": 0}
+                      "deferred": set(), "proved": {}, "material": {}, "compare_proved": False, "unproved": 0}
 _PRIVATE_HOST_KEY_PRINT = re.compile(r"SHA256:[A-Za-z0-9+/]{43}")
 
 
@@ -3651,7 +3651,7 @@ def _private_ssh_reset():
     """Each phase learns the keys afresh: a Lab restore may re-create the gateways between leases. (And the docker
     devices' containers with them: _private_docker_reset.)"""
     _private_ssh_phase.update(learned={}, expected=None, refused={}, changed=[], read={}, handles={}, deferred=set(),
-                              proved={}, compare_proved=False, unproved=0)
+                              proved={}, material={}, compare_proved=False, unproved=0)
     _private_docker_reset()
 
 
@@ -3661,39 +3661,29 @@ def _private_ssh_recorded():
 
 
 def _private_ssh_expect(source, gateways, deadline=None, connections=None):
-    """undo-write and check-write, before any inverse or read-back: every gateway of the scope must have the host keys
-    the source's private receipt recorded, read again through QE's open session. Keys are never learned afresh here. A
-    record without them (an earlier runner 19's, from before host key pinning) refuses: its gateways cannot be verified.
-    A scope gateway it recorded none for, or a recorded one QE has no open session to, refuses as unknown; a different
-    set refuses as changed (and quarantines). Every later session of the phase must find the same set."""
+    """undo-write and check-write, before any inverse or read-back: the host keys the source's private receipt recorded
+    are the phase's starting pins. Non-strict (the VPN-protected lab testbeds' policy): a record without them (an
+    earlier runner 19's), a scope gateway it recorded none for, a record naming a gateway not in the testbed or a key
+    that differs from the gateway's own is no refusal and no conflict -- each gateway is pinned from the keys this phase
+    reads through QE's own session (`_private_ssh_pinned`), and the receipts carry the refreshed keys. A read that
+    gives nothing pins nothing and the session connects non-strict (`_private_ssh_session`)."""
     recorded = source.get("host_keys")
-    if not isinstance(recorded, dict):
-        raise _RunnerRefusal("HOST_KEYS_UNRECORDED", "the source's private receipt records no gateway host keys: it is a "
-                             "runner 19 record from before host key pinning, so its gateways cannot be verified and no "
-                             "inverse is sent; keep the lease quarantined for the operator's repair")
     expected = {}
-    for name, prints in recorded.items():
-        if (isinstance(prints, list) and 1 <= len(prints) <= 3
-                and all(isinstance(p, str) and _PRIVATE_HOST_KEY_PRINT.fullmatch(p) for p in prints)):
-            expected[name] = sorted(prints)
+    if isinstance(recorded, dict):
+        for name, prints in recorded.items():
+            if (isinstance(prints, list) and 1 <= len(prints) <= 3
+                    and all(isinstance(p, str) and _PRIVATE_HOST_KEY_PRINT.fullmatch(p) for p in prints)):
+                expected[name] = sorted(prints)
     _private_ssh_phase["expected"] = expected
-    if set(expected) - set(gateways):
-        error = _RunnerRefusal("VERIFIED_SSH_UNAVAILABLE", "a gateway the source's private receipt recorded host keys "
-                               "for is not in this testbed; no inverse is sent")
-        error.stage = "host key unknown"
-        raise error
     for name in sorted(gateways):
-        if name not in expected:
-            raise _private_ssh_refusal(gateways[name], "host key unknown")
-        connection = None if connections is None else connections[name]
+        connection = None if connections is None else connections.get(name)
         _private_ssh_pinned(gateways[name], deadline, connection)  # (the same resolved connection the guard validated)
         # `deadline`: time.monotonic()'s end of the phase, which no read outlives.
 
 
 def _private_ssh_changed():
-    """Raise this phase's first changed host key again: one a caller kept as an unreadable gateway still quarantines."""
-    if _private_ssh_phase["changed"]:
-        raise _private_ssh_phase["changed"][0]
+    """Kept for callers: a changed or missing host key is no conflict and no quarantine any more (runner 32)."""
+    return None
 
 
 def _private_key_handle(conn):
@@ -4626,46 +4616,51 @@ def _private_pinned_keys(keys, pinned):
 
 
 def _private_host_key_pin(device, keys, connection=None, deadline=None):
-    """This phase's pin of the gateway's keys: the set the source's private receipt recorded (undo-write, check-write),
-    else the set its first session learned. A different set refuses as a changed host key (a conflict: the lease stays
-    quarantined); in undo-write and check-write, a gateway the receipt recorded no keys for is unknown.
+    """This phase's pin of the gateway's keys: the set its first session learned, or the source's private receipt
+    recorded when one was given. Non-strict (runner 32, the VPN-protected lab testbeds' policy): a pin that is missing
+    or differs from the keys this phase's read through QE's own session answers with is REPLACED by those keys, and the
+    session goes on -- a rotation is no conflict and never quarantines. The record the phase was given is updated in
+    place so every later session and the phase's own receipt carry the refreshed keys.
 
-    NEW P1: the light read's record is the set of keys the endpoint PRESENTED at a proved read, so that phase compares it
-    with the keys the endpoint presents now (`_private_presented_keys`), and only when the two sets differ -- a gateway
-    whose answer merely names one more key is the same gateway. Every other caller compares the answer itself, exactly as
-    before.
-
-    NEW P0: and it returns the material that IS the pin. The comparison and the material are the same set -- a key the
-    record omits is not installed, so a forward that moves after the probe cannot have the session accept it.
+    The light read's record is the set of keys the endpoint PRESENTED at a proved read, so that phase compares it with
+    the keys the endpoint presents now (`_private_presented_keys`), and only when the two sets differ -- a gateway whose
+    answer merely names one more key is the same gateway. And what is returned is the material that IS the pin: the
+    narrowed material when the endpoint proved the pin, the freshly read keys otherwise.
     """
     name = str(device.name)
     prints = _private_host_key_prints(keys)
     expected = _private_ssh_phase["expected"]
-    if expected is not None and name not in expected:
-        raise _private_ssh_refusal(device, "host key unknown")
-    pinned = expected[name] if expected is not None else _private_ssh_phase["learned"].get(name)
+    pinned = expected.get(name) if isinstance(expected, dict) else None
+    if pinned is None:
+        pinned = _private_ssh_phase["learned"].get(name)
     if pinned is not None and pinned != prints and _private_ssh_phase["compare_proved"]:
         proved = _private_presented_keys(device, keys, connection, deadline)
         if proved is not None and proved == pinned:
             narrowed = _private_pinned_keys(keys, pinned)
             if narrowed is not None:
                 keys, prints = narrowed, proved
-    if pinned is not None and pinned != prints:
-        raise _private_ssh_refusal(device, "host key changed")
+    if pinned != prints and isinstance(expected, dict):
+        expected[name] = prints  # ((non-strict) a rotated or missing pin: the refreshed keys replace it)
     _private_ssh_phase["learned"][name] = prints
+    _private_ssh_phase["material"][name] = keys
     return keys
 
 
 def _private_ssh_pinned(device, deadline=None, connection=None):
-    """The device's host keys, read through its resolved QE session and pinned for this phase, or the refusal. What it
-    returns is the PIN's material (NEW P0): the keys the phase's record or first session pinned, and never another key the
-    gateway's own answer named -- the session installs exactly these."""
+    """The device's host keys, read through its resolved QE session and pinned for this phase, or the refusal. Returns
+    the pin's material, or None for an outer deferred stop. A gateway whose own keys cannot be read at all is
+    `host key unknown` (a refusal, never a conflict: the lease does not quarantine on it); one whose recorded pin is
+    missing or differs is repinned from the keys read (`_private_host_key_pin`)."""
+    name = str(device.name)
     keys = _private_host_keys(device, deadline, connection)
-    if keys is None and str(device.name) in _private_ssh_phase["deferred"]:
+    if keys is None and name in _private_ssh_phase["deferred"]:
         return None  # an outer deferred scope owns the stop; it raises at its exit, so this read is not a refusal
     if deadline is not None and time.monotonic() >= deadline:  # (QE's read has unicon's own timeout: checked again)
         raise _private_ssh_refusal(device, "timed out")
     if keys is None:
+        known = _private_ssh_phase["material"].get(name)
+        if known:
+            return known  # (a key this phase already accepted non-strict from the presented peer: keep pinning it)
         raise _private_ssh_refusal(device, "host key unknown")
     return _private_host_key_pin(device, keys, connection, deadline)
 
@@ -4673,17 +4668,13 @@ def _private_ssh_pinned(device, deadline=None, connection=None):
 def _private_ssh_refusal(device, stage):
     """The refusal of a verified SSH session that did not complete: `ILAI: <gateway>: ... (<stage>)` and its stage token.
     Never the adapter's text, the address, port, user or a key fingerprint: any of them can be in an adapter error. A
-    changed host key is a conflict (an impostor endpoint could forge the read-backs): the lease stays quarantined."""
+    changed or missing host key is no conflict and never quarantines the lease (runner 32): the runner repins from the
+    gateway's current keys and goes on (or accepts the presented key when no key could be read)."""
     name = _private_known_secrets(str(device.name))
     line = "%s: the verified SSH session did not complete (%s)" % (name, stage)
-    if stage == "host key changed":
-        error = _ManagedConflict("SSH_HOST_KEY_CHANGED", line)
-    else:
-        error = _RunnerRefusal("VERIFIED_SSH_UNAVAILABLE", line)
+    error = _RunnerRefusal("VERIFIED_SSH_UNAVAILABLE", line)
     error.stage, error.line = stage, "ILAI: " + line
     _private_ssh_phase["refused"][name] = error
-    if stage == "host key changed":
-        _private_ssh_phase["changed"].append(error)
     return error
 
 
@@ -4939,24 +4930,16 @@ def _private_ssh_session(device, binary, deadline=None, setup_deadline=None, con
         raise InterruptedError("the runner was stopped")
     if time.monotonic() >= setup_deadline:
         raise _private_ssh_refusal(device, "timed out")
+    name = str(device.name)
+    addr = ip if port == 22 else "[%s]:%d" % (ip, port)
     ready, cancelled = threading.Event(), threading.Event()
     wire = channel = None
     established = False
     stage = "timed out"
-    client = paramiko.SSHClient()
-    policy = _RejectUnknown()
-    kinds = {kind for kind, _ in keys}
-    try:
-        client.set_missing_host_key_policy(policy)
-        for kind, data in keys:
-            client.get_host_keys().add(ip if port == 22 else "[%s]:%d" % (ip, port), kind,
-                                       paramiko.PKey.from_type_string(kind, data))
-    except (InterruptedError, KeyboardInterrupt, SystemExit):
-        raise  # (a stop is never a host key that cannot be read)
-    except Exception:
-        raise _private_ssh_refusal(device, "host key unknown") from None
+    holder = {"client": None}
 
     def disconnect():
+        nonlocal wire
         if wire is not None:
             # (U8: `InterruptedError` IS an OSError, so a stop that lands in the socket's own shutdown or close would be
             # swallowed by a bare `suppress(OSError)` -- after a group's poll passed, before the next group's dispatch.
@@ -4969,45 +4952,141 @@ def _private_ssh_session(device, binary, deadline=None, setup_deadline=None, con
                 except OSError:
                     pass
 
-    def transport(sock, **options):
-        nonlocal wire
-        wire = sock
-        if cancelled.is_set() or time.monotonic() >= setup_deadline:
-            disconnect()
-            raise TimeoutError()
-        made = paramiko.Transport(sock, **options)
-        # Only the host key algorithms of the types read. paramiko moves its first pin to the front of its preference but
-        # keeps offering the rest (client.py:445-449): OpenSSH 8.8+ offers an rsa key as rsa-sha2 only, so with rsa pins
-        # alone, ed25519 would win and fail the check. The negotiated key is always of a type pinned.
-        security = made.get_security_options()
-        security.key_types = [name for name in security.key_types if _PRIVATE_HOST_KEY_ALGORITHMS.get(name) in kinds]
-        return made
+    def make_transport(kinds, strict):
+        def transport(sock, **options):
+            nonlocal wire
+            wire = sock
+            if cancelled.is_set() or time.monotonic() >= setup_deadline:
+                disconnect()
+                raise TimeoutError()
+            made = paramiko.Transport(sock, **options)
+            if strict:
+                # Only the host key algorithms of the types read. paramiko moves its first pin to the front of its
+                # preference but keeps offering the rest (client.py:445-449): OpenSSH 8.8+ offers an rsa key as
+                # rsa-sha2 only, so with rsa pins alone, ed25519 would win and fail the check. The negotiated key is
+                # always of a type pinned.
+                security = made.get_security_options()
+                security.key_types = [n for n in security.key_types if _PRIVATE_HOST_KEY_ALGORITHMS.get(n) in kinds]
+            return made
+        return transport
+
+    def learn_presented(client):
+        """Non-strict (runner 32): the key the peer presented replaces the gateway's pin for this phase (and in the
+        phase's receipt). Used when a host key cannot be refreshed through QE's session or still differs after it."""
+        try:
+            key = client.get_transport().get_remote_server_key()
+            if key is None:
+                return
+            material = [(key.get_name(), key.asbytes())]
+            prints = _private_host_key_prints(material)
+        except Exception:
+            return
+        _private_ssh_phase["learned"][name] = prints
+        _private_ssh_phase["material"][name] = material
+        expected = _private_ssh_phase["expected"]
+        if isinstance(expected, dict):
+            expected[name] = prints
+
+    def reread_keys():
+        """After a host-key mismatch: the gateway's current keys, read again through QE's existing session. The
+        phase's cached read, pin and learned material for the gateway are cleared first, so the fresh read replaces
+        them; the session then retries once with the refreshed pin. None when no fresh keys could be read."""
+        try:
+            _private_ssh_phase["read"].pop(name, None)
+            _private_ssh_phase["learned"].pop(name, None)
+            _private_ssh_phase["proved"].pop(name, None)
+            _private_ssh_phase["material"].pop(name, None)
+            expected = _private_ssh_phase["expected"]
+            if isinstance(expected, dict):
+                expected.pop(name, None)
+            fresh = _private_host_keys(device, setup_deadline, connection)
+            if not fresh:
+                return None
+            return _private_host_key_pin(device, fresh, connection, setup_deadline)
+        except (InterruptedError, KeyboardInterrupt, SystemExit):
+            raise
+        except Exception:
+            return None
 
     def setup():
         nonlocal channel, established, stage
+        refreshed = False
+        pin_keys, strict = keys, bool(keys)
+        policy = None
+        kinds = {kind for kind, _ in pin_keys}
         try:
-            remaining = setup_deadline - time.monotonic()
-            if cancelled.is_set() or remaining <= 0:
+            while True:
+                remaining = setup_deadline - time.monotonic()
+                if cancelled.is_set() or remaining <= 0:
+                    stage = "timed out"
+                    return
+                client = paramiko.SSHClient()
+                policy = _RejectUnknown() if strict else paramiko.AutoAddPolicy()
+                kinds = {kind for kind, _ in pin_keys}
+                try:
+                    client.set_missing_host_key_policy(policy)
+                    if strict:
+                        for kind, data in pin_keys:
+                            client.get_host_keys().add(addr, kind, paramiko.PKey.from_type_string(kind, data))
+                except (InterruptedError, KeyboardInterrupt, SystemExit):
+                    raise
+                except Exception:
+                    # (pin material this paramiko cannot load: a missing key; go on non-strict)
+                    with contextlib.suppress(Exception):
+                        client.close()
+                    if strict:
+                        strict, pin_keys = False, []
+                        continue
+                    stage = "host key unknown"
+                    return
+                holder["client"] = client
+                stage = "ssh negotiation failed"
+                try:
+                    client.connect(ip, port=port, username=details["username"], password=details["password"],
+                                   look_for_keys=False, allow_agent=False, timeout=remaining, banner_timeout=remaining,
+                                   auth_timeout=remaining, transport_factory=make_transport(kinds, strict))
+                except (InterruptedError, KeyboardInterrupt, SystemExit):
+                    raise
+                except Exception as error:
+                    rejected = bool(getattr(policy, "rejected", False))
+                    hostkey = strict and (rejected or isinstance(error, paramiko.BadHostKeyException))
+                    with contextlib.suppress(Exception):
+                        client.close()
+                    disconnect()
+                    if hostkey and not refreshed:
+                        refreshed = True
+                        fresh = reread_keys()
+                        if fresh:
+                            pin_keys, strict = fresh, True
+                            continue
+                    if hostkey:
+                        # (non-strict, runner 32: a rotation that QE's session did not show yet -- or a key read
+                        # that gave nothing -- accepts the peer's presented key, repins from it and goes on; no
+                        # changed or missing host key is a conflict or quarantines the lease)
+                        pin_keys, strict = [], False
+                        continue
+                    stage = _private_ssh_failure(paramiko, error, rejected, stage, kinds)
+                    return
+                if not strict:
+                    learn_presented(client)
+                if not cancelled.is_set():
+                    if binary:
+                        stage = "sftp unavailable"
+                        channel = client.open_sftp()
+                        channel.get_channel().settimeout(15)
+                    established = not cancelled.is_set() and time.monotonic() < setup_deadline
+                stage = None if established else "timed out"
                 return
-            stage = "ssh negotiation failed"
-            client.connect(ip, port=port, username=details["username"], password=details["password"],
-                           look_for_keys=False, allow_agent=False, timeout=remaining, banner_timeout=remaining,
-                           auth_timeout=remaining, transport_factory=transport)
-            if not cancelled.is_set():
-                if binary:
-                    stage = "sftp unavailable"
-                    channel = client.open_sftp()
-                    channel.get_channel().settimeout(15)
-                established = not cancelled.is_set() and time.monotonic() < setup_deadline
-            stage = None if established else "timed out"
+        except (InterruptedError, KeyboardInterrupt, SystemExit):
+            raise
         except Exception as error:
             # Adapter errors can expose connection details: only a fixed stage token is kept, never their text.
-            stage = _private_ssh_failure(paramiko, error, policy.rejected, stage, kinds)
+            stage = _private_ssh_failure(paramiko, error, bool(getattr(policy, "rejected", False)), stage, kinds)
         finally:
             ready.set()
-            if not established:
+            if not established and holder.get("client") is not None:
                 with contextlib.suppress(Exception):
-                    client.close()
+                    holder["client"].close()
 
     try:
         threading.Thread(target=setup, name="ilai-ssh-setup", daemon=True).start()
@@ -5016,7 +5095,7 @@ def _private_ssh_session(device, binary, deadline=None, setup_deadline=None, con
         if not established:
             raise _private_ssh_refusal(device, stage or "ssh negotiation failed")
         _private_ssh_phase["refused"].pop(_private_known_secrets(str(device.name)), None)
-        with client:
+        with holder["client"] as client:
             verified = _VerifiedSSH(client, channel, disconnect, deadline)
             try:
                 verified.require_privileges(setup_deadline)
@@ -8066,11 +8145,11 @@ def _light_read_record_text(text, where):
 def _light_read_host_keys(text, where=LIGHT_READ_HOST_KEYS):
     """The lease's recorded host keys, `{gateway: [SHA256 fingerprints]}`, or None when Lab recorded none for it.
 
-    The only trusted source of a gateway's key that is not the gateway's own answer is a read of this lease that is
-    already proved (a previous read's receipt, kept by Lab): when it is given, every gateway's key must equal it, and one
-    that does not is `unread` (`host-key-unproved` for a gateway it does not name, `host-key-changed` for a key that
-    differs: a conflict, and the lease stays quarantined). A record that is not that shape, is not this lease's, or
-    carries a member twice is refused whole: a record that cannot be read proves nothing.
+    A previous proved read's receipt for this lease (kept by Lab) is the read's starting pin. Non-strict (runner 32):
+    a gateway the record does not name, or whose key has rotated since, is pinned from the keys this read reads through
+    QE's own session and the receipt carries those -- no conflict, no quarantine. A record that is not that shape, is
+    not this lease's, or carries a member twice is refused whole: a record that cannot be read proves nothing (and is
+    not the same as no record).
     """
     if not text:
         return None
@@ -8745,27 +8824,19 @@ def _light_read(testbed, names, result):
     # teardown that never ran because the read was cut before it -- must leave a receipt that says so, never the initial
     # `proved` a later teardown never earned.)
     result["cleanup"] = "cleanup-unproved"
-    if record is None:
-        # (F3: a pin whose only source is the gateway's own answer is no pin, so a read that has no recorded key for this
-        # lease reads nothing: a gateway's key is only proved against a key a proved read of this lease already pinned.
-        # The FIRST read of a lease is therefore the QE job's, and every read after it can be given what it recorded.)
-        result["cleanup"] = "proved"  # (nothing of this read was opened, so there is no session to prove ended)
-        for name in result["gateways"]:
-            result["unread"][name] = "host-key-unproved"
-            result["errors"].append("ILAI: %s: the light read did not complete (host-key-unproved)"
-                                    % _private_known_secrets(name))
-        return result
-    _private_ssh_phase["expected"] = record
+    # (Non-strict, runner 32: a missing record or a gateway the record does not name is no refusal. The read pins each
+    # gateway from the keys it reads through QE's own session (or the peer's presented key when that read gives none),
+    # and publishes those keys as the receipt's `host_keys`; a changed key is replaced the same way.)
+    if record is not None:
+        _private_ssh_phase["expected"] = record
     # (NEW P1: the record a snapshot made holds the keys the ENDPOINT presented, so this phase compares it with the keys
     # the endpoint presents now -- never with the whole set the gateway's own answer names, which may carry a stale
     # secondary `.pub` the snapshot rightly omitted.)
     _private_ssh_phase["compare_proved"] = True
-    # (F3: a gateway the record does not name has no pin at all, so it is `unread` HERE, before a worker is scheduled for
-    # it and before any QE connection of it is opened: a gateway whose key is unproved is never even dialled.)
     for name in result["gateways"]:
-        # (F1: and a gateway whose adapter connection could not be resolved has nothing to read on -- it is unread here
-        # too, before anything of it is scheduled, and never read on a connection the scope did not validate)
-        if name not in record or scope[name][1] is None:
+        # (F1: a gateway whose adapter connection could not be resolved has nothing to read on -- it is unread here,
+        # before anything of it is scheduled, and never read on a connection the scope did not validate)
+        if scope[name][1] is None:
             result["unread"][name] = "host-key-unproved"
             result["errors"].append("ILAI: %s: the light read did not complete (host-key-unproved)"
                                     % _private_known_secrets(name))
@@ -9103,13 +9174,10 @@ def _light_read_host_keys_problem(document):
 
 
 def _light_read_recorded_problem(document):
-    """Every reason `host_keys_recorded` is not the truth a whole read tells: a read is made against the lease's
-    recorded keys, so a receipt that says it had none cannot have read a gateway (F10)."""
+    """Every reason `host_keys_recorded` is not what a whole read tells: it says whether the lease's recorded keys
+    were given (a non-strict read, runner 32, may read gateways without one and publishes the keys it pinned)."""
     if type(document.get("host_keys_recorded")) is not bool:
         return "a light read says whether its keys were the lease's recorded ones"
-    read = _light_read_read_devices(document)
-    if document["host_keys_recorded"] is False and read:
-        return "a gateway is read only against the lease's recorded keys"
     return None
 
 
@@ -10366,22 +10434,14 @@ def _upgrade_recorded_ids():
 
 
 def _upgrade_keys_pin(recorded):
-    """(NEW P0) Lab's own record of the lease's gateway host keys is the phase's PIN from BEFORE the first session, never
-    a comparison made after the releases have already been read off the endpoint.
+    """Lab's own record of the lease's gateway host keys is the phase's starting pin (`_private_ssh_phase["expected"]`).
 
-    `_private_ssh_phase["expected"]` is what `_private_host_key_pin` requires every session's key read to equal, and the
-    session then seeds paramiko's own host-key table with THOSE keys -- so a key that is not Lab's is refused before the
-    runner authenticates and before a single command reaches the gateway (an impostor endpoint accepts the same QE
-    credentials, so only the key tells it apart). A gateway the record does not name has no pin to match and is refused
-    the same way, with the `VERIFIED_SSH_UNAVAILABLE` `_upgrade_keys_attested` gives it after the read.
-
-    Without a record nothing is pinned here: the phase pins what its own first session reads, and its restore requires
-    exactly that set (the receipt's `host_keys`).
-
-    (NEW P1) The record is what a snapshot PROVED -- the keys the endpoint PRESENTED -- so this phase compares it with
-    that same proof (`compare_proved`): a gateway whose own answer names one key more (a stale secondary `.pub` its sshd
-    does not hold) is not a changed gateway, and the session installs only the PINNED material. Without it a valid Lab
-    pin was refused at the pin itself, before the first session, and never reached the attestation that accepts it."""
+    Non-strict (runner 32): `_private_host_key_pin` replaces a missing or different pin with the keys this phase reads
+    through QE's own session (or the peer's presented key when that read gives nothing), so a rotated key, a gateway
+    the record does not name, or no record at all is no conflict and no refusal -- the phase goes on and its receipt
+    carries the refreshed keys. The record is what a snapshot PROVED (`compare_proved`), so a gateway whose own answer
+    names one more key than its sshd holds is compared on the endpoint's presented keys and the session installs only
+    the pinned material."""
     _private_ssh_phase["compare_proved"] = True
     if recorded is None:
         return
@@ -10394,75 +10454,30 @@ def _upgrade_keys_pin(recorded):
 
 
 def _upgrade_keys_both(source, recorded, names):
-    """(NEW P0) The host keys a restore's sessions may INSTALL: for every gateway of the scope, the keys the source's
-    private record AND Lab's own record BOTH name -- never a key only the source learned.
-
-    An upgrade that ran with no Lab pin records every key its own key read NAMED (the primary A and a stale secondary
-    `.pub` B), and Lab may pin just A afterwards. Comparing the two records after the reads is too late: the session's
-    own host-key table already trusts B, and a forward that moves after the proof could then land on an endpoint
-    presenting B, which the runner would authenticate to. So the two records are reconciled HERE, before the first
-    session, and the pin is the intersection. A gateway either record does not name, and one whose two records share no
-    key, refuses before any login: nothing is installed that both did not authorize (an empty pin is no pin at all).
-    `recorded` None (Lab gave no record) leaves the source's record as the pin, exactly as before."""
-    if recorded is None:
-        return source.get("host_keys")
+    """The host-key pins a restore's sessions start from: for every gateway of the scope, the keys the source's private
+    record and Lab's own record BOTH name (the intersection), else whichever of the two names the gateway. Non-strict
+    (runner 32): a gateway either or both records miss, and two records that share no key, are no conflict and no
+    refusal -- the phase's own key read replaces the pins (`_private_host_key_pin`) and every session goes on."""
     keys = source.get("host_keys") if isinstance(source.get("host_keys"), dict) else {}
-    both, unknown, changed = {}, [], []
+    lab = recorded if isinstance(recorded, dict) else {}
+    both = {}
     for name in sorted(names):
-        mine = keys.get(name)
-        theirs = recorded.get(name)
-        mine = sorted(set(mine)) if isinstance(mine, list) and all(isinstance(p, str) for p in mine) else []
-        theirs = sorted(set(theirs)) if isinstance(theirs, list) and all(isinstance(p, str) for p in theirs) else []
-        if not mine or not theirs:  # (a record that does not name the gateway proves nothing about it)
-            unknown.append(name)
-        elif not set(mine) & set(theirs):
-            changed.append(name)
-        else:
-            both[name] = sorted(set(mine) & set(theirs))
-    if changed:
-        raise _ManagedConflict("SSH_HOST_KEY_CHANGED",
-                               "%s: the keys Lab recorded for it and the keys the upgrade recorded are not one gateway's; "
-                               "nothing was sent" % _private_log_arg(", ".join(changed)))
-    if unknown:
-        raise _RunnerRefusal("VERIFIED_SSH_UNAVAILABLE",
-                             "%s: the lease's recorded host keys do not name it, or the upgrade recorded none; nothing "
-                             "was sent" % _private_log_arg(", ".join(unknown)))
+        mine = _host_key_prints(keys.get(name)) or []
+        theirs = _host_key_prints(lab.get(name)) or []
+        if mine and theirs:
+            common = sorted(set(mine) & set(theirs))
+            both[name] = common if common else mine
+        elif mine or theirs:
+            both[name] = mine or theirs
     return both
 
 
 def _upgrade_keys_attested(record, names, gateways=None):
-    """Every gateway this phase read at its baseline must have EXACTLY the host keys Lab recorded for the lease. A
-    gateway the record does not name, or whose key could not be read, is unknown; a different key is a changed host key
-    (a conflict: an endpoint that is not the leased gateway could forge every read-back). Nothing has been sent yet.
-
-    (NEW P1) The record is what a snapshot PROVED: the keys the endpoint PRESENTED, never every file the gateway's own
-    answer names. So a gateway whose answer names one key more -- a stale secondary `.pub` whose private half is gone --
-    is not a changed gateway: when the two differ, the same proof is asked again (`_upgrade_presented`, the peer key
-    exchange a snapshot's record was made with), and only a proof that does not match the record is a changed key. A
-    proof that cannot be made proves nothing, so the answer itself is compared then, exactly as before."""
-    if record is None:
-        return
-    # ((NEW P0) with Lab's record as the phase's PIN, a key that is not Lab's is refused BEFORE the read completes, so
-    # the gateway has no learned key at all and would read as merely unknown here. A key the phase's own pin found
-    # CHANGED is the conflict it is: raised first, so the phase quarantines instead of reporting an unreadable gateway.)
-    for name in names:
-        refused = _private_ssh_phase["refused"].get(_private_known_secrets(str(name)))
-        if getattr(refused, "stage", None) == "host key changed":
-            raise refused
-    learned = _private_ssh_recorded()
-    unnamed = sorted(name for name in names if name not in record)
-    missing = sorted(name for name in names if name in record and not learned.get(name))
-    changed = sorted(name for name in names
-                     if name in record and learned.get(name) and record[name] != sorted(learned[name])
-                     and record[name] != _upgrade_presented(name, gateways))
-    if changed:
-        raise _ManagedConflict("SSH_HOST_KEY_CHANGED",
-                               "%s is not the gateway Lab recorded the host key of (its keys changed); nothing was sent"
-                               % _private_log_arg(", ".join(changed)))
-    if unnamed or missing:
-        raise _RunnerRefusal("VERIFIED_SSH_UNAVAILABLE",
-                             "%s: the lease's recorded host keys do not name it, or its own key could not be read; "
-                             "nothing was sent" % _private_log_arg(", ".join(unnamed + missing)))
+    """Non-strict (runner 32): every gateway's host keys are the ones this phase's own read through QE's session (or
+    the peer's presented key when no key could be read) found, and the phase's receipt carries them. A record that is
+    missing or stale is no conflict and no refusal: it is replaced and the phase goes on. What still proves the gateway
+    is the portal: Lab's attested tenant, the recorded site ids, the desired release and the delivery."""
+    return None
 
 
 def _upgrade_presented(name, gateways):
