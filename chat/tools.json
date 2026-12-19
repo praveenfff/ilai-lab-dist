@@ -87,6 +87,32 @@
 			"chatEpoch": false
 		},
 		{
+			"name": "lab_qe_scripts",
+			"description": "List the QE regression scripts and suites in the QE tree Lab runs (a person's own checkout on its branch, or Ilai's clone), folder by folder, with each script's testcases as QE's mapping names them. These are the names lab_regression takes: a script is its file's name (scripts), a folder is a suite (suites), a testcase is one its mapping names (cases). Filter with match (part of a script, folder or testcase name), or name one script to see all its testcases. No lease needed.",
+			"params": {
+				"type": "object",
+				"properties": {
+					"match": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 64,
+						"pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$"
+					},
+					"script": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 128,
+						"pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$"
+					}
+				},
+				"additionalProperties": false
+			},
+			"effect": "read",
+			"scope": "parent",
+			"whenEnded": "allow",
+			"chatEpoch": false
+		},
+		{
 			"name": "lab_status",
 			"description": "Show this chat's leases, requests, builds and imports, or check a named testbed, lease or job. Give a build or import job id for progress, failure details and artifact paths with SHA-256. No lease needed.",
 			"params": {
@@ -820,7 +846,7 @@
 		},
 		{
 			"name": "lab_regression",
-			"description": "Run QE regression scripts or suites, by the names QE gives them, on a testbed leased to this chat, as Autonomy's regression does: up to 8 scripts and up to 4 suites, both read from QE's own mappings. cases names up to 16 testcases, and only of named scripts — never with suites, because QE's -tc picks across every script a run has. devices runs on those gateways only (up to 16), which needs one of Ilai's own QE trees: Lab writes a reduced testbed file where QE looks for it, so a chat with only the operator's QE folder runs the whole testbed. Lab reads the gateways first, then runs them through the portal tenant when it answers; that read's job names the run's job. lab_status with the run's job gives a short block: how many scripts failed, then a line for each of up to 8 that failed (✕) or did not run (–) — script › testcase › step — its first error and whose fault it looks like (the testbed, Ilai's runner, the test) — and where a build this chat loaded was gone after the run. When the report recorded a place in the log, its last line is Read more: lab_evidence with that job, file regression.log and the offset it gives, which pages to the log around it. Use lab_status and lab_evidence with the job IDs.",
+			"description": "Run QE regression scripts or suites, by the names QE gives them, on a testbed leased to this chat, as Autonomy's regression does: up to 8 scripts and up to 4 suites, both read from QE's own mappings; lab_qe_scripts lists the scripts and testcases the QE tree has. A script or suite may be given as folder/name or name.py: the last part, as QE names it, is used. cases names up to 16 testcases, and only of named scripts — never with suites, because QE's -tc picks across every script a run has. devices runs on those gateways only (up to 16): Lab writes a reduced testbed file where QE looks for it, in the job's own workspace, for any QE tree — Ilai's clone or a person's own checkout. qe names a QE branch or commit: on Ilai's clone any branch, commit or release (fetched and prepared as its own tree); on a person's own checkout a branch or commit its repository already has (no fetch) — its HEAD runs the checkout itself, another commit a snapshot of it in Lab's folder. Lab reads the gateways first, then runs them through the portal tenant when it answers; that read's job names the run's job. lab_status with the run's job gives a short block: how many scripts failed, then a line for each of up to 8 that failed (✕) or did not run (–) — script › testcase › step — its first error and whose fault it looks like (the testbed, Ilai's runner, the test) — and where a build this chat loaded was gone after the run. When the report recorded a place in the log, its last line is Read more: lab_evidence with that job, file regression.log and the offset it gives, which pages to the log around it. Use lab_status and lab_evidence with the job IDs.",
 			"params": {
 				"type": "object",
 				"required": ["testbed", "lease", "fence"],
