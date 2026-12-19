@@ -1504,7 +1504,7 @@
 		},
 		{
 			"name": "lab_reserve",
-			"description": "Reserve a testbed for this chat through Lab. Give its name or what you want. Purpose text is visible to colleagues. The default is 2 h; the maximum is 4 h. With queue:true Lab waits up to 10 min if it is not free.",
+			"description": "Reserve a testbed for this chat through Lab. Give its name or what you want. Purpose text is visible to colleagues. The default is 2 h; the maximum is 24 h. With queue:true Lab waits up to 24 h if it is not free.",
 			"params": {
 				"type": "object",
 				"required": ["purposeText"],
@@ -1547,7 +1547,7 @@
 					"hours": {
 						"type": "number",
 						"minimum": 0.25,
-						"maximum": 4
+						"maximum": 24
 					},
 					"queue": {
 						"type": "boolean"
@@ -1590,7 +1590,7 @@
 					"hours": {
 						"type": "number",
 						"exclusiveMinimum": 0,
-						"maximum": 4
+						"maximum": 24
 					}
 				},
 				"additionalProperties": false
